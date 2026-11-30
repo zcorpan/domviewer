@@ -1,5 +1,5 @@
 import { renderTree, observableRoots, domTreeFence, domTreeHTML, nodeLabel } from './tree.js';
-import { html5libTest } from './html5lib.js';
+import { html5libTest, html5libProblem } from './html5lib.js';
 import { encodeState, decodeState, DEFAULTS } from './permalink.js';
 
 const $ = id => document.getElementById(id);
@@ -368,6 +368,12 @@ $('copy-html5lib').addEventListener('click', () => {
   const doc = currentDoc();
   if (!doc) return;
   const { mode, src } = session.state;
+  const problem = html5libProblem(src, doc, session.closedRoots);
+  if (problem) {
+    statusEl.textContent = `Can\u2019t copy as html5lib-tests: ${problem}.`;
+    setTimeout(() => { statusEl.textContent = ''; }, 8000);
+    return;
+  }
   copy(html5libTest(src, doc, { scripting: mode === 'html', closedRoots: session.closedRoots }),
     'the tree as an html5lib-tests test');
 });

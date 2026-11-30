@@ -1,5 +1,5 @@
 import { domTree, richTree, buildTree } from '../src/tree.js';
-import { html5libTest } from '../src/html5lib.js';
+import { html5libTest, html5libProblem } from '../src/html5lib.js';
 import { encodeState, decodeState } from '../src/permalink.js';
 import { domTreeFixtures, richTreeFixtures, html5libFixtures, specDomTree } from './fixtures.js';
 
@@ -62,6 +62,24 @@ check('tree view', richTreeFixtures, richTree);
 for (const fixture of html5libFixtures) {
   check('html5lib-tests', [fixture], (doc, closedRoots) =>
     html5libTest(fixture.markup, doc, { scripting: false, closedRoots }));
+}
+for (const [markup, expectProblem] of [
+  ['<pre>\n\nfoo</pre>\n', false],
+  ['<p>\n#errors', true],
+  ['<p>\n#', true],
+  ['<p>\n#\n</p>', false],
+  ['<script>w("a\\n#b")</script><pre>x\n</pre>', false],
+]) {
+  const doc = Document.parseHTMLUnsafe(markup);
+  const problem = html5libProblem(markup, doc);
+  record(`html5lib-tests: ${JSON.stringify(markup)} ${expectProblem ? 'can\u2019t' : 'can'} be represented`,
+    Boolean(problem) === expectProblem, String(problem));
+}
+{
+  const doc = Document.parseHTMLUnsafe('<pre>a</pre>');
+  doc.querySelector('pre').append('\n#b');
+  record('html5lib-tests: a tree line starting with "#" can\u2019t be represented',
+    Boolean(html5libProblem('', doc)), 'no problem found');
 }
 {
   const name = 'tree view: matches the HTML standard\u2019s domTree markup';

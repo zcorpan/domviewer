@@ -44,7 +44,7 @@ details[open] > summary::before { content: "\25BE"; }
 summary::-webkit-details-marker { display: none; }
 summary { list-style: none; }
 .tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 0.875rem; }
-.tools input { width: 5em; }
+.tools input[type=number] { width: 5em; }
 details > :not(summary) { margin: 0.5rem 0.75rem; }
 
 textarea { display: block; box-sizing: border-box; width: calc(100% - 1.5rem); height: 16em; resize: vertical; white-space: pre; overflow-wrap: normal; tab-size: 4; padding: 0.5em; }

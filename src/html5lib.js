@@ -60,6 +60,21 @@ export function html5libTree(doc, closedRoots) {
   return lines.join('\n');
 }
 
+// Test files are split into sections at lines that start with "#" and more
+// text (blank lines are fine), so such a line in the markup or in the tree
+// can't be represented. Returns why, or null.
+export function html5libProblem(markup, doc, closedRoots) {
+  const heading = line => /^#.*\S/.test(line);
+  const markupLine = markup.split('\n').findIndex(heading);
+  if (markupLine !== -1) {
+    return `line ${markupLine + 1} of the markup starts with "#", which the format reads as a section heading`;
+  }
+  if (html5libTree(doc, closedRoots).split('\n').some(heading)) {
+    return 'a line of text in the tree starts with "#", which the format reads as a section heading';
+  }
+  return null;
+}
+
 // A full test: the markup, no known errors, the scripting flag, and the tree.
 export function html5libTest(markup, doc, { scripting, closedRoots } = {}) {
   return [
