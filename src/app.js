@@ -13,6 +13,7 @@ const noticesEl = $('notices');
 const statusEl = $('status');
 
 const DEFAULT_SRC = '<!doctype html>\n<meta name="color-scheme" content="dark light">\n';
+const MOBILE_SRC = DEFAULT_SRC + '<meta name="viewport" content="width=device-width, initial-scale=1">\n';
 const MOBILE_SIZE = [390, 844];
 const DEFAULT_HEIGHT = 300;
 const DEBOUNCE_MS = 300;
@@ -331,6 +332,12 @@ for (const el of [widthInput, heightInput]) {
   });
 }
 mobileCheckbox.addEventListener('change', () => {
+  // Untouched default markup gets a viewport meta; nothing is ever removed.
+  if (mobileCheckbox.checked && input.value === DEFAULT_SRC) {
+    input.value = MOBILE_SRC;
+    clearTimeout(timer);
+    update();
+  }
   setFrame(mobileCheckbox.checked
     ? { mobile: true, width: MOBILE_SIZE[0], height: MOBILE_SIZE[1] }
     : { mobile: false, width: null, height: null });
@@ -348,7 +355,10 @@ async function loadFromURL({ blank = false } = {}) {
     statusEl.textContent = `Couldn’t read the permalink: ${e.message}`;
   }
   if (!s && !blank) return;
-  s ??= { ...DEFAULTS, src: DEFAULT_SRC, mobile: looksMobile() };
+  if (!s) {
+    const mobile = looksMobile();
+    s = { ...DEFAULTS, src: mobile ? MOBILE_SRC : DEFAULT_SRC, mobile };
+  }
   modeSelect.value = s.mode;
   typeSelect.value = s.type;
   input.value = s.src;

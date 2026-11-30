@@ -1,4 +1,4 @@
-"""Writes the `image` test file: a 100x50 PNG (served without an extension)."""
+"""Writes the `image.png` test file: a 100x50 PNG."""
 import struct
 import sys
 import zlib
@@ -24,6 +24,6 @@ png = (b"\x89PNG\r\n\x1a\n"
        + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
        + chunk(b"IDAT", zlib.compress(rows, 9))
        + chunk(b"IEND", b""))
-out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent.parent / "image")
+out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent.parent / "image.png")
 out.write_bytes(png)
 print(f"wrote {out} ({len(png)} bytes)")
