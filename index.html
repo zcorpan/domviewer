@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>DOM viewer</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+<header>
+  <h1>DOM viewer</h1>
+  <div class="controls">
+    <label>Mode
+      <select id="mode">
+        <option value="html">HTML document, live</option>
+        <option value="html-parse">HTML via parseHTMLUnsafe()</option>
+        <option value="xml">XML document, live</option>
+        <option value="xml-parse">XML via DOMParser</option>
+      </select>
+    </label>
+    <label id="xml-type-label" hidden>Type
+      <select id="xml-type">
+        <option>application/xhtml+xml</option>
+        <option>application/xml</option>
+        <option>image/svg+xml</option>
+      </select>
+    </label>
+    <button type="button" id="copy-tree">Copy as dom-tree</button>
+    <button type="button" id="copy-link">Copy permalink</button>
+    <span id="status" role="status"></span>
+  </div>
+</header>
+<main>
+  <section id="markup-pane">
+    <h2><label for="markup">Markup</label></h2>
+    <textarea id="markup" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+    <ul id="notices" aria-live="polite"></ul>
+  </section>
+  <section id="tree-pane" aria-labelledby="tree-heading">
+    <h2 id="tree-heading">DOM tree</h2>
+    <div id="tree" tabindex="0" aria-labelledby="tree-heading"></div>
+  </section>
+  <section id="render-pane" aria-labelledby="render-heading">
+    <h2 id="render-heading">Rendered view</h2>
+    <div id="frame-box"></div>
+  </section>
+  <section id="log-pane" aria-labelledby="log-heading">
+    <h2 id="log-heading">Log</h2>
+    <p class="hint">Scripts in the markup can call <code>w(…)</code> to log here. Uncaught errors show up too.</p>
+    <ol id="log" aria-live="polite"></ol>
+  </section>
+</main>
+<footer>
+  <a href="https://github.com/zcorpan/domviewer">Source</a> (MIT).
+  Test files: <a href="image"><code>image</code></a>.
+</footer>

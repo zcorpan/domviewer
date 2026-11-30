@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>DOM viewer tests</title>
+<style>
+  body { font-family: system-ui, sans-serif; }
+  #results { font-family: Andale Mono, Monaco, Consolas, Lucida Console, monospace; font-size: 0.875rem; white-space: pre-wrap; list-style: none; padding: 0; }
+  .fail { color: darkred; }
+  @media (prefers-color-scheme: dark) { .fail { color: pink; } }
+</style>
+<h1>DOM viewer tests</h1>
+<p id="summary">Running…</p>
+<ol id="results"></ol>
+<script type="module" src="tests.js"></script>
