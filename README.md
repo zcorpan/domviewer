@@ -21,9 +21,9 @@ The tree can be copied as:
 - **html5lib-tests**: a [tree construction test](https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md) with the markup, an empty `#errors`, and `#script-on` (live) or `#script-off` (`parseHTMLUnsafe()`). Shadow roots, which the format doesn't cover, come out as `shadowroot`, like `content` for template contents. Not available for XML.
 - **HTML**: the `ul.domTree` markup, ready to paste into the HTML standard.
 
-The rendered view's size can be set in pixels, or with the **Mobile** (390×844) and **Default** (full width × 300) presets. A new session starts in Mobile when the browser looks like a phone (coarse pointer, or `navigator.userAgentData.mobile`).
+The rendered view is full width and resizable vertically. Width and height typed into the inputs are kept in the permalink; drag-resizing isn't. **Mobile** gives a 390×844 frame, resizable in both directions, and keeps its size (dragged or typed) in the permalink. A new session starts in mobile mode when the browser looks like a phone (coarse pointer, or `navigator.userAgentData.mobile`).
 
-The **Permalink** link holds the markup, mode and size preset in the URL fragment (`#mode=…&size=mobile&src=…`, or `z=…` with deflate-compressed markup when that's shorter). Typing doesn't change the URL bar. **Copy data: URL** copies the markup as a `data:` URL.
+The **Permalink** link holds the markup, mode and size in the URL fragment (`#mode=…&mobile&w=…&h=…&src=…`, or `z=…` with deflate-compressed markup when that's shorter). Typing doesn't change the URL bar. **Reset** applies the state in the current URL, or a blank session if it has none. **Copy data: URL** copies the markup as a `data:` URL.
 
 ## Test files
 

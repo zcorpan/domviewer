@@ -38,9 +38,9 @@ function check(prefix, fixtures, serialize) {
 
 async function checkPermalinks() {
   const cases = [
-    { mode: 'html', type: 'application/xhtml+xml', size: 'default', src: '<p>a & b #c</p>' },
-    { mode: 'xml-parse', type: 'image/svg+xml', size: 'mobile', src: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
-    { mode: 'html-parse', type: 'application/xhtml+xml', size: 'default', src: '<p>å\u{1F600}</p>\n'.repeat(100) },
+    { mode: 'html', type: 'application/xhtml+xml', mobile: false, width: null, height: null, src: '<p>a & b #c</p>' },
+    { mode: 'xml-parse', type: 'image/svg+xml', mobile: true, width: 390, height: 844, src: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+    { mode: 'html-parse', type: 'application/xhtml+xml', mobile: false, width: 800, height: null, src: '<p>å\u{1F600}</p>\n'.repeat(100) },
   ];
   for (const state of cases) {
     const name = `permalink: ${state.mode}, ${state.src.length} chars`;

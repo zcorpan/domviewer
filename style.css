@@ -71,7 +71,8 @@ ul.domTree .t10 > code { color: var(--domtree-t10); }
 ul.domTree .t11 > code { color: var(--domtree-t3); }
 ul.domTree span.ns { color: var(--domtree-ns); font-style: normal; font-family: var(--mono); font-size: 0.875rem; }
 
-#frame-box { box-sizing: border-box; resize: both; overflow: hidden; min-width: 8em; min-height: 3em; border: 1px solid var(--border); }
+#frame-box { box-sizing: border-box; resize: vertical; overflow: hidden; min-width: 8em; min-height: 3em; border: 1px solid var(--border); }
+#frame-box.mobile { resize: both; }
 #frame-box iframe { display: block; width: 100%; height: 100%; border: 0; }
 #frame-box .placeholder { margin: 0; padding: 0.5em; color: GrayText; }
 

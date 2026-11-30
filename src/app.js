@@ -19,12 +19,12 @@ const DEBOUNCE_MS = 300;
 
 let session = null; // the current view
 let blobURL = null;
-let sizePreset = 'default'; // 'default', 'mobile' or 'custom'
+let frame = { mobile: false, width: null, height: null }; // rendered view size
 
 function state() {
   return {
     mode: modeSelect.value, type: typeSelect.value, src: input.value,
-    size: sizePreset === 'mobile' ? 'mobile' : 'default',
+    ...frame,
   };
 }
 
@@ -272,19 +272,24 @@ async function copy(text, what) {
   setTimeout(() => { statusEl.textContent = ''; }, 3000);
 }
 
-// Rendered view size.
+// Rendered view size. In mobile mode the frame has a fixed size, resizable in
+// both directions, and the size is part of the permalink. Otherwise it's full
+// width and resizable vertically; only sizes typed into the inputs are kept.
 const widthInput = $('frame-width');
 const heightInput = $('frame-height');
+const mobileCheckbox = $('mobile');
 
-function setSize(preset, width, height) {
-  sizePreset = preset;
-  if (preset === 'default') {
-    frameBox.style.width = '';
-    frameBox.style.height = `${DEFAULT_HEIGHT}px`;
-  } else {
-    frameBox.style.width = `${width}px`;
-    frameBox.style.height = `${height}px`;
-  }
+function applyFrameSize() {
+  const { mobile, width, height } = frame;
+  frameBox.classList.toggle('mobile', mobile);
+  frameBox.style.width = width ? `${width}px` : '';
+  frameBox.style.height = `${height ?? DEFAULT_HEIGHT}px`;
+  mobileCheckbox.checked = mobile;
+}
+
+function setFrame(next) {
+  frame = next;
+  applyFrameSize();
   updatePermalink();
 }
 
@@ -292,13 +297,9 @@ new ResizeObserver(() => {
   const { width, height } = frameBox.getBoundingClientRect();
   widthInput.value = Math.round(width);
   heightInput.value = Math.round(height);
-  // Drag-resizing leaves the preset.
-  const left = sizePreset === 'mobile'
-    ? Math.round(width) !== MOBILE_SIZE[0] || Math.round(height) !== MOBILE_SIZE[1]
-    : sizePreset === 'default' &&
-      (frameBox.style.width !== '' || Math.round(height) !== DEFAULT_HEIGHT);
-  if (left) {
-    sizePreset = 'custom';
+  // A drag-resize is kept only in mobile mode.
+  if (frame.mobile && (Math.round(width) !== frame.width || Math.round(height) !== frame.height)) {
+    frame = { ...frame, width: Math.round(width), height: Math.round(height) };
     updatePermalink();
   }
 }).observe(frameBox);
@@ -311,34 +312,40 @@ for (const el of [widthInput, heightInput]) {
     const h = valid(heightInput.valueAsNumber) ? Math.round(heightInput.valueAsNumber) : Math.round(height);
     widthInput.value = w;
     heightInput.value = h;
-    const mobile = w === MOBILE_SIZE[0] && h === MOBILE_SIZE[1];
-    setSize(mobile ? 'mobile' : 'custom', w, h);
+    setFrame({ ...frame, width: w, height: h });
   });
 }
-$('size-mobile').addEventListener('click', () => setSize('mobile', ...MOBILE_SIZE));
-$('size-default').addEventListener('click', () => setSize('default'));
+mobileCheckbox.addEventListener('change', () => {
+  setFrame(mobileCheckbox.checked
+    ? { mobile: true, width: MOBILE_SIZE[0], height: MOBILE_SIZE[1] }
+    : { mobile: false, width: null, height: null });
+});
 
 function looksMobile() {
   return matchMedia('(pointer: coarse)').matches || navigator.userAgentData?.mobile === true;
 }
 
-async function loadFromURL({ initial = false } = {}) {
+// Applies the state in the URL. With `blank`, a URL without state gives a
+// blank session, which picks mobile mode from the environment.
+async function loadFromURL({ blank = false } = {}) {
   let s = null;
   try { s = await decodeState(location.hash); } catch (e) {
     statusEl.textContent = `Couldn’t read the permalink: ${e.message}`;
   }
-  if (!s && !initial) return;
-  // Only a blank session picks the size from the environment.
-  const size = s ? s.size : looksMobile() ? 'mobile' : 'default';
-  s ??= { ...DEFAULTS, src: DEFAULT_SRC };
+  if (!s && !blank) return;
+  s ??= { ...DEFAULTS, src: DEFAULT_SRC, mobile: looksMobile() };
   modeSelect.value = s.mode;
   typeSelect.value = s.type;
   input.value = s.src;
   syncModeControls();
-  if (size === 'mobile') setSize('mobile', ...MOBILE_SIZE);
-  else setSize('default');
+  setFrame(s.mobile
+    ? { mobile: true, width: s.width ?? MOBILE_SIZE[0], height: s.height ?? MOBILE_SIZE[1] }
+    : { mobile: false, width: s.width, height: s.height });
+  clearTimeout(timer);
   update();
 }
+
+$('reset').addEventListener('click', () => loadFromURL({ blank: true }));
 
 input.addEventListener('input', scheduleUpdate);
 for (const select of [modeSelect, typeSelect]) {
@@ -373,9 +380,9 @@ $('copy-data-url').addEventListener('click', () => {
   const mime = mode.startsWith('xml') ? type : 'text/html';
   copy(`data:${mime};charset=utf-8,${encodeURIComponent(src)}`, 'the data: URL');
 });
-// Following our own permalink changes nothing, so it keeps a custom size.
+// Following our own permalink changes nothing, so it keeps a dragged size.
 window.addEventListener('hashchange', () => {
   if (location.hash !== $('permalink').hash) loadFromURL();
 });
 
-loadFromURL({ initial: true });
+loadFromURL({ blank: true });

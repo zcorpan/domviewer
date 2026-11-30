@@ -1,10 +1,9 @@
-// Permalink state in the URL fragment: `#mode=…&type=…&size=mobile&src=…`, or `z=…`
+// Permalink state in the URL fragment: `#mode=…&type=…&mobile&w=…&h=…&src=…`, or `z=…`
 // (deflate-raw, base64url) instead of `src` when that is shorter.
 
 export const MODES = ['html', 'html-parse', 'xml', 'xml-parse'];
 export const XML_TYPES = ['application/xhtml+xml', 'application/xml', 'image/svg+xml'];
-export const SIZES = ['default', 'mobile'];
-export const DEFAULTS = { mode: 'html', type: XML_TYPES[0], size: 'default' };
+export const DEFAULTS = { mode: 'html', type: XML_TYPES[0], mobile: false, width: null, height: null };
 
 const COMPRESS_OVER = 200;
 
@@ -34,11 +33,13 @@ export async function decompress(str) {
     new DecompressionStream('deflate-raw')));
 }
 
-export async function encodeState({ mode, type, size = DEFAULTS.size, src }) {
+export async function encodeState({ mode, type, mobile = false, width = null, height = null, src }) {
   const params = new URLSearchParams();
   if (mode !== DEFAULTS.mode) params.set('mode', mode);
   if (mode.startsWith('xml') && type !== DEFAULTS.type) params.set('type', type);
-  if (size !== DEFAULTS.size) params.set('size', size);
+  if (mobile) params.set('mobile', '');
+  if (width) params.set('w', width);
+  if (height) params.set('h', height);
   params.set('src', src);
   let hash = params.toString();
   if (hash.length > COMPRESS_OVER && typeof CompressionStream === 'function') {
@@ -58,6 +59,9 @@ export async function decodeState(hash) {
   if (src === null) return null;
   const mode = MODES.includes(params.get('mode')) ? params.get('mode') : DEFAULTS.mode;
   const type = XML_TYPES.includes(params.get('type')) ? params.get('type') : DEFAULTS.type;
-  const size = SIZES.includes(params.get('size')) ? params.get('size') : DEFAULTS.size;
-  return { mode, type, size, src };
+  const dimension = name => {
+    const n = Number(params.get(name));
+    return params.has(name) && Number.isInteger(n) && n > 0 ? n : null;
+  };
+  return { mode, type, mobile: params.has('mobile'), width: dimension('w'), height: dimension('h'), src };
 }

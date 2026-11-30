@@ -29,6 +29,7 @@
   <details open id="markup-pane">
     <summary><h2>Markup</h2> <span class="tools">
       <a id="permalink" href="">Permalink</a>
+      <button type="button" id="reset" title="Apply the state in the current URL">Reset</button>
       <button type="button" id="copy-data-url">Copy data: URL</button>
     </span></summary>
     <textarea id="markup" aria-label="Markup" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
@@ -47,8 +48,7 @@
     <summary><h2>Rendered view</h2> <span class="tools">
       <label>Width <input type="number" id="frame-width" min="1" step="1"></label>
       <label>Height <input type="number" id="frame-height" min="1" step="1"></label>
-      <button type="button" id="size-mobile">Mobile</button>
-      <button type="button" id="size-default">Default</button>
+      <label><input type="checkbox" id="mobile"> Mobile</label>
     </span></summary>
     <div id="frame-box"></div>
   </details>
