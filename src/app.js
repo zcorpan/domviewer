@@ -256,10 +256,23 @@ function scheduleUpdate() {
   timer = setTimeout(update, DEBOUNCE_MS);
 }
 
+// Non-live modes have nothing to render: the rendered view collapses and its
+// controls are disabled (keeping their values). Back in a live mode it opens
+// again, unless it was closed by hand while in a live mode.
+const renderPane = $('render-pane');
+let renderWanted = true;
+const isLive = () => modeSelect.value === 'html' || modeSelect.value === 'xml';
+renderPane.addEventListener('toggle', () => {
+  if (isLive()) renderWanted = renderPane.open;
+});
+
 function syncModeControls() {
   const xml = modeSelect.value.startsWith('xml');
   $('xml-type-label').hidden = !xml;
   $('copy-html5lib').disabled = xml;
+  const live = isLive();
+  for (const id of ['frame-width', 'frame-height', 'mobile']) $(id).disabled = !live;
+  renderPane.open = live && renderWanted;
 }
 
 async function copy(text, what) {
@@ -294,6 +307,8 @@ function setFrame(next) {
 }
 
 new ResizeObserver(() => {
+  // A collapsed section has no box; keep the last size.
+  if (!frameBox.getClientRects().length) return;
   const { width, height } = frameBox.getBoundingClientRect();
   widthInput.value = Math.round(width);
   heightInput.value = Math.round(height);
