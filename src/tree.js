@@ -105,155 +105,166 @@ export function domTreeFence(root, closedRoots) {
   return '```dom-tree\n' + domTree(root, closedRoots) + '```';
 }
 
-// Rich label for the tree view, as a list of [className, text] parts.
-// Classes: name, ns, attr-name, attr-value, punct, data, ws, meta.
-export function richLabel(node) {
-  const parts = [];
-  const add = (cls, text) => parts.push([cls, text]);
-  switch (node.nodeType) {
-    case 1: {
-      addNs(add, node.namespaceURI, node.ownerDocument);
-      add('name', node.prefix ? `${node.prefix}:${node.localName}` : node.localName);
-      for (const attr of node.attributes) {
-        add('punct', ' ');
-        const label = nsLabel(attr.namespaceURI);
-        if (label) add('ns', `(${label}) `);
-        else if (attr.namespaceURI) add('ns', `{${attr.namespaceURI}} `);
-        add('attr-name', attr.prefix ? `${attr.prefix}:${attr.localName}` : attr.localName);
-        add('punct', '="');
-        addVisible(add, 'attr-value', attr.value);
-        add('punct', '"');
-      }
-      break;
-    }
-    case 3:
-      add('meta', '#text: ');
-      addVisible(add, 'data', node.data);
-      break;
-    case 4:
-      add('meta', '#cdata-section: ');
-      addVisible(add, 'data', node.data);
-      break;
-    case 7:
-      add('meta', '#processing-instruction ');
-      add('name', node.target);
-      add('punct', ': ');
-      addVisible(add, 'data', node.data);
-      break;
-    case 8:
-      add('meta', '#comment: ');
-      addVisible(add, 'data', node.data);
-      break;
-    case 9: {
-      add('meta', '#document');
-      const notes = [];
-      if (node.compatMode === 'BackCompat') notes.push('quirks mode');
-      if (node.contentType && node.contentType !== 'text/html') notes.push(node.contentType);
-      if (notes.length) add('punct', ` (${notes.join(', ')})`);
-      break;
-    }
-    case 10:
-      add('meta', 'DOCTYPE: ');
-      add('name', node.name);
-      if (node.publicId) {
-        add('punct', ' PUBLIC "');
-        add('data', node.publicId);
-        add('punct', '"');
-      }
-      if (node.systemId) {
-        add('punct', node.publicId ? ' "' : ' SYSTEM "');
-        add('data', node.systemId);
-        add('punct', '"');
-      }
-      break;
-    case 11:
-      if (isShadowRoot(node)) {
-        const flags = [node.mode];
-        for (const flag of ['delegatesFocus', 'serializable', 'clonable']) {
-          if (node[flag]) flags.push(flag);
-        }
-        if (node.slotAssignment === 'manual') flags.push('slotAssignment: manual');
-        add('meta', '#shadow-root');
-        add('punct', ` (${flags.join(', ')})`);
-      } else {
-        add('meta', '#document-fragment');
-        add('punct', ' (template contents)');
-      }
-      break;
-    default:
-      add('meta', `#node (${node.nodeType})`);
-  }
-  return parts;
-}
+// Tree view, in the structure of the HTML standard's `<ul class="domTree">`:
+// one `li.t{nodeType}` per node, children in a nested `ul`.
 
-function addNs(add, namespaceURI, doc) {
-  if (namespaceURI === NS.html) return;
-  const label = nsLabel(namespaceURI);
-  if (label) add('ns', `(${label}) `);
-  else if (namespaceURI) add('ns', `{${namespaceURI}} `);
-  else add('ns', '(no namespace) ');
+const SHORT_NS = new Map([
+  [NS.svg, 'svg'],
+  [NS.mathml, 'math'],
+  [NS.xlink, 'xlink'],
+  [NS.xml, 'xml'],
+  [NS.xmlns, 'xmlns'],
+]);
+
+// Short namespace label, or null for none: HTML elements and attributes in
+// no namespace get none; elements in no namespace get "null".
+export function shortNs(namespaceURI, isElement) {
+  if (namespaceURI == null || namespaceURI === '') return isElement ? 'null' : null;
+  if (isElement && namespaceURI === NS.html) return null;
+  return SHORT_NS.get(namespaceURI) ?? `{${namespaceURI}}`;
 }
 
 const WS = new Map([
-  [' ', '·'],
-  ['\t', '→'],
+  [' ', '␣'],
   ['\n', '⏎'],
+  ['\t', '␉'],
   ['\r', '␍'],
   ['\f', '␌'],
-  ['\u00A0', '⍽'],
 ]);
 
-// Splits `text` so whitespace becomes visible symbols in a `ws` part.
-function addVisible(add, cls, text) {
-  const re = /[\s\u0000-\u001F\u007F\u200B-\u200F\u2028-\u202E\u2060\uFEFF]+/g;
-  let last = 0;
-  for (const m of text.matchAll(re)) {
-    if (m.index > last) add(cls, text.slice(last, m.index));
-    add('ws', [...m[0]].map(ch => WS.get(ch) ??
-      `\\u{${ch.codePointAt(0).toString(16).toUpperCase()}}`).join(''));
-    last = m.index + m[0].length;
+// Whitespace-only text gets visible symbols, as in the standard's examples.
+export function visibleText(data) {
+  if (!/^[\t\n\f\r ]+$/.test(data)) return data;
+  return [...data].map(ch => WS.get(ch)).join('');
+}
+
+function shadowFlags(root) {
+  const flags = [root.mode];
+  for (const flag of ['delegatesFocus', 'serializable', 'clonable']) {
+    if (root[flag]) flags.push(flag);
   }
-  if (last < text.length || text === '') add(cls, text.slice(last));
+  if (root.slotAssignment === 'manual') flags.push('slotAssignment: manual');
+  return flags.join(', ');
+}
+
+// Document-level information shown above the tree.
+export function documentInfo(doc) {
+  const notes = [];
+  if (doc.compatMode === 'BackCompat') notes.push('quirks mode');
+  if (doc.contentType && doc.contentType !== 'text/html') notes.push(doc.contentType);
+  return '#document' + (notes.length ? ` (${notes.join(', ')})` : '');
+}
+
+// Builds the `ul.domTree` for `root`'s children in `doc`. With `titles`,
+// elements and namespaced attributes get their qualified name and namespace
+// as a tooltip (left out when copying).
+function builder(doc, closedRoots, { titles = true, recurse = true } = {}) {
+  const el = (name, attrs, ...kids) => {
+    const e = doc.createElement(name);
+    for (const [k, v] of Object.entries(attrs ?? {})) e.setAttribute(k, v);
+    e.append(...kids);
+    return e;
+  };
+  const code = (text, attrs) => el('code', attrs, text);
+  const span = (text, attrs) => el('span', { 'data-x': '', ...attrs }, text);
+  const nsLabelEl = label => el('span', { class: 'ns' }, label);
+  const describe = (node, title) => (titles && title ? { title } : {});
+
+  const item = node => {
+    const li = el('li', { class: `t${node.nodeType}` });
+    switch (node.nodeType) {
+      case 1: {
+        const ns = shortNs(node.namespaceURI, true);
+        if (ns) li.append(nsLabelEl(ns), ' ');
+        const qname = (node.prefix ? `${node.prefix}:` : '') + node.localName;
+        const plainHTML = node.namespaceURI === NS.html && !node.prefix;
+        li.append(code(node.localName, describe(node, plainHTML ? null
+          : qname + (node.namespaceURI ? ` (${node.namespaceURI})` : ''))));
+        for (const attr of node.attributes) {
+          const t2 = el('span', { 'data-x': '', class: 't2', ...describe(attr,
+            attr.namespaceURI ? `${attr.name} (${attr.namespaceURI})` : null) });
+          const attrNs = shortNs(attr.namespaceURI, false);
+          if (attrNs) t2.append(nsLabelEl(attrNs), ' ');
+          t2.append(code(attr.localName, { class: 'attribute name', 'data-x': '' }), '="',
+            code(attr.value, { class: 'attribute value', 'data-x': '' }), '"');
+          li.append(' ', t2);
+        }
+        break;
+      }
+      case 3:
+        li.append(code('#text'), ': ', span(visibleText(node.data)));
+        break;
+      case 4:
+        li.append(code('#cdata-section'), ': ', span(node.data));
+        break;
+      case 7:
+        li.append(code('#processing-instruction'), ': ', span(`${node.target} ${node.data}`));
+        break;
+      case 8:
+        li.append(code('#comment'), ': ', span(node.data));
+        break;
+      case 10:
+        li.append('DOCTYPE: ', code(node.name, { 'data-x': '' }));
+        if (node.publicId) li.append(' PUBLIC "', code(node.publicId, { 'data-x': '' }), '"');
+        if (node.systemId) {
+          li.append(node.publicId ? ' "' : ' SYSTEM "', code(node.systemId, { 'data-x': '' }), '"');
+        }
+        break;
+      case 11:
+        if (isShadowRoot(node)) li.append(code('#shadow-root'), ` (${shadowFlags(node)})`);
+        else li.append(code('#document-fragment'), ' (template contents)');
+        break;
+      default:
+        li.append(code(`#node (${node.nodeType})`));
+    }
+    const kids = recurse ? childrenOf(node, closedRoots) : [];
+    if (kids.length) li.append(list(kids));
+    return li;
+  };
+  const list = nodes => el('ul', null, ...nodes.map(item));
+  return { item, list };
+}
+
+export function buildTree(root, doc, closedRoots, opts) {
+  const ul = builder(doc, closedRoots, opts).list(childrenOf(root, closedRoots));
+  ul.className = 'domTree';
+  return ul;
+}
+
+// One-line description of a node, e.g. for the log.
+export function nodeLabel(node, doc = document) {
+  if (node.nodeType === 9) return documentInfo(node);
+  return builder(doc, null, { titles: false, recurse: false }).item(node).textContent;
+}
+
+// The tree as HTML to paste into the standard or the book.
+export function domTreeHTML(root, closedRoots, doc = document) {
+  return buildTree(root, doc, closedRoots, { titles: false }).outerHTML;
 }
 
 // Plain-text rendering of the tree view, for tests.
-export function richTree(root, closedRoots) {
-  const lines = [];
-  const walk = (node, depth) => {
-    lines.push('  '.repeat(depth) + richLabel(node).map(([, t]) => t).join(''));
-    for (const kid of childrenOf(node, closedRoots)) walk(kid, depth + 1);
+export function richTree(root, closedRoots, doc = document) {
+  const lines = [root.nodeType === 9 ? documentInfo(root) : '#document-fragment'];
+  const walk = (ul, depth) => {
+    for (const li of ul.children) {
+      let label = '';
+      for (const kid of li.childNodes) if (kid.localName !== 'ul') label += kid.textContent;
+      lines.push('  '.repeat(depth) + label);
+      const sub = li.querySelector(':scope > ul');
+      if (sub) walk(sub, depth + 1);
+    }
   };
-  walk(root, 0);
+  walk(buildTree(root, doc, closedRoots, { titles: false }), 1);
   return lines.join('\n') + '\n';
 }
 
-// Renders the tree view into `container` as nested lists.
+// Renders the tree view into `container`.
 export function renderTree(root, container, closedRoots) {
   const doc = container.ownerDocument;
-  const build = node => {
-    const li = doc.createElement('li');
-    const label = doc.createElement('span');
-    label.className = 'node';
-    if (node.nodeType === 1 && node.namespaceURI) label.title = node.namespaceURI;
-    for (const [cls, text] of richLabel(node)) {
-      const span = doc.createElement('span');
-      span.className = cls;
-      span.textContent = text;
-      label.append(span);
-    }
-    li.append(label);
-    const kids = childrenOf(node, closedRoots);
-    if (kids.length) {
-      const ul = doc.createElement('ul');
-      for (const kid of kids) ul.append(build(kid));
-      li.append(ul);
-    }
-    return li;
-  };
-  const ul = doc.createElement('ul');
-  ul.className = 'tree';
-  ul.append(build(root));
-  container.replaceChildren(ul);
+  const info = doc.createElement('p');
+  info.className = 'doc-info';
+  info.textContent = root.nodeType === 9 ? documentInfo(root) : '';
+  container.replaceChildren(info, buildTree(root, doc, closedRoots));
 }
 
 // Roots to observe for mutations: the document plus every shadow root and

@@ -8,46 +8,55 @@
 <script type="module" src="src/app.js"></script>
 <header>
   <h1>DOM viewer</h1>
-  <div class="controls">
-    <label>Mode
-      <select id="mode">
-        <option value="html">HTML document, live</option>
-        <option value="html-parse">HTML via parseHTMLUnsafe()</option>
-        <option value="xml">XML document, live</option>
-        <option value="xml-parse">XML via DOMParser</option>
-      </select>
-    </label>
-    <label id="xml-type-label" hidden>Type
-      <select id="xml-type">
-        <option>application/xhtml+xml</option>
-        <option>application/xml</option>
-        <option>image/svg+xml</option>
-      </select>
-    </label>
-    <button type="button" id="copy-tree">Copy as dom-tree</button>
-    <button type="button" id="copy-link">Copy permalink</button>
-    <span id="status" role="status"></span>
-  </div>
+  <label>Mode
+    <select id="mode">
+      <option value="html">HTML document, live</option>
+      <option value="html-parse">HTML via parseHTMLUnsafe()</option>
+      <option value="xml">XML document, live</option>
+      <option value="xml-parse">XML via DOMParser</option>
+    </select>
+  </label>
+  <label id="xml-type-label" hidden>Type
+    <select id="xml-type">
+      <option>application/xhtml+xml</option>
+      <option>application/xml</option>
+      <option>image/svg+xml</option>
+    </select>
+  </label>
+  <span id="status" role="status"></span>
 </header>
 <main>
-  <section id="markup-pane">
-    <h2><label for="markup">Markup</label></h2>
-    <textarea id="markup" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+  <details open id="markup-pane">
+    <summary><h2>Markup</h2> <span class="tools">
+      <a id="permalink" href="">Permalink</a>
+      <button type="button" id="copy-data-url">Copy data: URL</button>
+    </span></summary>
+    <textarea id="markup" aria-label="Markup" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
     <ul id="notices" aria-live="polite"></ul>
-  </section>
-  <section id="tree-pane" aria-labelledby="tree-heading">
-    <h2 id="tree-heading">DOM tree</h2>
-    <div id="tree" tabindex="0" aria-labelledby="tree-heading"></div>
-  </section>
-  <section id="render-pane" aria-labelledby="render-heading">
-    <h2 id="render-heading">Rendered view</h2>
+  </details>
+  <details open id="tree-pane">
+    <summary><h2>DOM tree</h2> <span class="tools">
+      Copy as
+      <button type="button" id="copy-dom-tree">dom-tree</button>
+      <button type="button" id="copy-html5lib">html5lib-tests</button>
+      <button type="button" id="copy-html">HTML</button>
+    </span></summary>
+    <div id="tree" tabindex="0" aria-label="DOM tree"></div>
+  </details>
+  <details open id="render-pane">
+    <summary><h2>Rendered view</h2> <span class="tools">
+      <label>Width <input type="number" id="frame-width" min="1" step="1"></label>
+      <label>Height <input type="number" id="frame-height" min="1" step="1"></label>
+      <button type="button" id="size-mobile">Mobile</button>
+      <button type="button" id="size-default">Default</button>
+    </span></summary>
     <div id="frame-box"></div>
-  </section>
-  <section id="log-pane" aria-labelledby="log-heading">
-    <h2 id="log-heading">Log</h2>
+  </details>
+  <details open id="log-pane">
+    <summary><h2>Log</h2></summary>
     <p class="hint">Scripts in the markup can call <code>w(…)</code> to log here. Uncaught errors show up too.</p>
     <ol id="log" aria-live="polite"></ol>
-  </section>
+  </details>
 </main>
 <footer>
   <a href="https://github.com/zcorpan/domviewer">Source</a> (MIT).

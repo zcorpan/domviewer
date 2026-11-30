@@ -1,6 +1,7 @@
-import { domTree, richTree } from '../src/tree.js';
+import { domTree, richTree, buildTree } from '../src/tree.js';
+import { html5libTest } from '../src/html5lib.js';
 import { encodeState, decodeState } from '../src/permalink.js';
-import { domTreeFixtures, richTreeFixtures } from './fixtures.js';
+import { domTreeFixtures, richTreeFixtures, html5libFixtures, specDomTree } from './fixtures.js';
 
 const results = [];
 
@@ -37,9 +38,9 @@ function check(prefix, fixtures, serialize) {
 
 async function checkPermalinks() {
   const cases = [
-    { mode: 'html', type: 'application/xhtml+xml', src: '<p>a & b #c</p>' },
-    { mode: 'xml-parse', type: 'image/svg+xml', src: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
-    { mode: 'html-parse', type: 'application/xhtml+xml', src: '<p>å\u{1F600}</p>\n'.repeat(100) },
+    { mode: 'html', type: 'application/xhtml+xml', size: 'default', src: '<p>a & b #c</p>' },
+    { mode: 'xml-parse', type: 'image/svg+xml', size: 'mobile', src: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+    { mode: 'html-parse', type: 'application/xhtml+xml', size: 'default', src: '<p>å\u{1F600}</p>\n'.repeat(100) },
   ];
   for (const state of cases) {
     const name = `permalink: ${state.mode}, ${state.src.length} chars`;
@@ -58,6 +59,18 @@ async function checkPermalinks() {
 
 check('dom-tree', domTreeFixtures, domTree);
 check('tree view', richTreeFixtures, richTree);
+for (const fixture of html5libFixtures) {
+  check('html5lib-tests', [fixture], (doc, closedRoots) =>
+    html5libTest(fixture.markup, doc, { scripting: false, closedRoots }));
+}
+{
+  const name = 'tree view: matches the HTML standard\u2019s domTree markup';
+  const ours = buildTree(Document.parseHTMLUnsafe(specDomTree.markup).body, document, null, { titles: false });
+  const theirs = document.createElement('div');
+  theirs.innerHTML = specDomTree.expected;
+  record(name, ours.isEqualNode(theirs.firstChild),
+    `expected:\n${specDomTree.expected}\nactual:\n${ours.outerHTML}`);
+}
 await checkPermalinks();
 
 const failed = results.filter(r => !r.ok);

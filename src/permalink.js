@@ -1,9 +1,10 @@
-// Permalink state in the URL fragment: `#mode=…&type=…&src=…`, or `z=…`
+// Permalink state in the URL fragment: `#mode=…&type=…&size=mobile&src=…`, or `z=…`
 // (deflate-raw, base64url) instead of `src` when that is shorter.
 
 export const MODES = ['html', 'html-parse', 'xml', 'xml-parse'];
 export const XML_TYPES = ['application/xhtml+xml', 'application/xml', 'image/svg+xml'];
-export const DEFAULTS = { mode: 'html', type: XML_TYPES[0] };
+export const SIZES = ['default', 'mobile'];
+export const DEFAULTS = { mode: 'html', type: XML_TYPES[0], size: 'default' };
 
 const COMPRESS_OVER = 200;
 
@@ -33,10 +34,11 @@ export async function decompress(str) {
     new DecompressionStream('deflate-raw')));
 }
 
-export async function encodeState({ mode, type, src }) {
+export async function encodeState({ mode, type, size = DEFAULTS.size, src }) {
   const params = new URLSearchParams();
   if (mode !== DEFAULTS.mode) params.set('mode', mode);
   if (mode.startsWith('xml') && type !== DEFAULTS.type) params.set('type', type);
+  if (size !== DEFAULTS.size) params.set('size', size);
   params.set('src', src);
   let hash = params.toString();
   if (hash.length > COMPRESS_OVER && typeof CompressionStream === 'function') {
@@ -56,5 +58,6 @@ export async function decodeState(hash) {
   if (src === null) return null;
   const mode = MODES.includes(params.get('mode')) ? params.get('mode') : DEFAULTS.mode;
   const type = XML_TYPES.includes(params.get('type')) ? params.get('type') : DEFAULTS.type;
-  return { mode, type, src };
+  const size = SIZES.includes(params.get('size')) ? params.get('size') : DEFAULTS.size;
+  return { mode, type, size, src };
 }

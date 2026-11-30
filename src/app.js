@@ -1,4 +1,5 @@
-import { renderTree, observableRoots, domTreeFence, richLabel } from './tree.js';
+import { renderTree, observableRoots, domTreeFence, domTreeHTML, nodeLabel } from './tree.js';
+import { html5libTest } from './html5lib.js';
 import { encodeState, decodeState, DEFAULTS } from './permalink.js';
 
 const $ = id => document.getElementById(id);
@@ -11,14 +12,20 @@ const logEl = $('log');
 const noticesEl = $('notices');
 const statusEl = $('status');
 
-const DEFAULT_SRC = '<!DOCTYPE html>\n<p>Hello <b>world</b></p>\n';
+const DEFAULT_SRC = '<!doctype html>\n<meta name="color-scheme" content="dark light">\n';
+const MOBILE_SIZE = [390, 844];
+const DEFAULT_HEIGHT = 300;
 const DEBOUNCE_MS = 300;
 
 let session = null; // the current view
 let blobURL = null;
+let sizePreset = 'default'; // 'default', 'mobile' or 'custom'
 
 function state() {
-  return { mode: modeSelect.value, type: typeSelect.value, src: input.value };
+  return {
+    mode: modeSelect.value, type: typeSelect.value, src: input.value,
+    size: sizePreset === 'mobile' ? 'mobile' : 'default',
+  };
 }
 
 // Notices about the current view (fallbacks, parse errors, limitations).
@@ -46,7 +53,7 @@ function isNode(value) {
 
 function fmt(value) {
   if (typeof value === 'string') return value;
-  if (isNode(value)) return richLabel(value).map(([, t]) => t).join('');
+  if (isNode(value)) return nodeLabel(value);
   if (value !== null && typeof value === 'object' && 'message' in value && 'name' in value) {
     return `${value.name}: ${value.message}`;
   }
@@ -234,22 +241,25 @@ function update() {
   session.start();
 }
 
-let urlSeq = 0;
-async function updateURL() {
-  const seq = ++urlSeq;
+// The permalink link's href follows the state; the URL bar doesn't.
+let linkSeq = 0;
+async function updatePermalink() {
+  const seq = ++linkSeq;
   const hash = await encodeState(state());
-  if (seq === urlSeq) history.replaceState(null, '', hash);
+  if (seq === linkSeq) $('permalink').href = hash;
 }
 
 let timer = 0;
 function scheduleUpdate() {
-  updateURL();
+  updatePermalink();
   clearTimeout(timer);
   timer = setTimeout(update, DEBOUNCE_MS);
 }
 
-function syncTypeVisibility() {
-  $('xml-type-label').hidden = !modeSelect.value.startsWith('xml');
+function syncModeControls() {
+  const xml = modeSelect.value.startsWith('xml');
+  $('xml-type-label').hidden = !xml;
+  $('copy-html5lib').disabled = xml;
 }
 
 async function copy(text, what) {
@@ -262,36 +272,110 @@ async function copy(text, what) {
   setTimeout(() => { statusEl.textContent = ''; }, 3000);
 }
 
-async function loadFromURL() {
+// Rendered view size.
+const widthInput = $('frame-width');
+const heightInput = $('frame-height');
+
+function setSize(preset, width, height) {
+  sizePreset = preset;
+  if (preset === 'default') {
+    frameBox.style.width = '';
+    frameBox.style.height = `${DEFAULT_HEIGHT}px`;
+  } else {
+    frameBox.style.width = `${width}px`;
+    frameBox.style.height = `${height}px`;
+  }
+  updatePermalink();
+}
+
+new ResizeObserver(() => {
+  const { width, height } = frameBox.getBoundingClientRect();
+  widthInput.value = Math.round(width);
+  heightInput.value = Math.round(height);
+  // Drag-resizing leaves the preset.
+  const left = sizePreset === 'mobile'
+    ? Math.round(width) !== MOBILE_SIZE[0] || Math.round(height) !== MOBILE_SIZE[1]
+    : sizePreset === 'default' &&
+      (frameBox.style.width !== '' || Math.round(height) !== DEFAULT_HEIGHT);
+  if (left) {
+    sizePreset = 'custom';
+    updatePermalink();
+  }
+}).observe(frameBox);
+
+for (const el of [widthInput, heightInput]) {
+  el.addEventListener('change', () => {
+    const { width, height } = frameBox.getBoundingClientRect();
+    const valid = v => Number.isFinite(v) && v > 0;
+    const w = valid(widthInput.valueAsNumber) ? Math.round(widthInput.valueAsNumber) : Math.round(width);
+    const h = valid(heightInput.valueAsNumber) ? Math.round(heightInput.valueAsNumber) : Math.round(height);
+    widthInput.value = w;
+    heightInput.value = h;
+    const mobile = w === MOBILE_SIZE[0] && h === MOBILE_SIZE[1];
+    setSize(mobile ? 'mobile' : 'custom', w, h);
+  });
+}
+$('size-mobile').addEventListener('click', () => setSize('mobile', ...MOBILE_SIZE));
+$('size-default').addEventListener('click', () => setSize('default'));
+
+function looksMobile() {
+  return matchMedia('(pointer: coarse)').matches || navigator.userAgentData?.mobile === true;
+}
+
+async function loadFromURL({ initial = false } = {}) {
   let s = null;
   try { s = await decodeState(location.hash); } catch (e) {
     statusEl.textContent = `Couldn’t read the permalink: ${e.message}`;
   }
+  if (!s && !initial) return;
+  // Only a blank session picks the size from the environment.
+  const size = s ? s.size : looksMobile() ? 'mobile' : 'default';
   s ??= { ...DEFAULTS, src: DEFAULT_SRC };
   modeSelect.value = s.mode;
   typeSelect.value = s.type;
   input.value = s.src;
-  syncTypeVisibility();
+  syncModeControls();
+  if (size === 'mobile') setSize('mobile', ...MOBILE_SIZE);
+  else setSize('default');
   update();
 }
 
 input.addEventListener('input', scheduleUpdate);
 for (const select of [modeSelect, typeSelect]) {
   select.addEventListener('change', () => {
-    syncTypeVisibility();
-    updateURL();
+    syncModeControls();
+    updatePermalink();
     clearTimeout(timer);
     update();
   });
 }
-$('copy-tree').addEventListener('click', () => {
-  const doc = session?.doc();
+
+function currentDoc() {
+  return session?.doc();
+}
+$('copy-dom-tree').addEventListener('click', () => {
+  const doc = currentDoc();
   if (doc) copy(domTreeFence(doc, session.closedRoots), 'the tree as dom-tree');
 });
-$('copy-link').addEventListener('click', async () => {
-  await updateURL();
-  copy(location.href, 'the permalink');
+$('copy-html5lib').addEventListener('click', () => {
+  const doc = currentDoc();
+  if (!doc) return;
+  const { mode, src } = session.state;
+  copy(html5libTest(src, doc, { scripting: mode === 'html', closedRoots: session.closedRoots }),
+    'the tree as an html5lib-tests test');
 });
-window.addEventListener('hashchange', loadFromURL);
+$('copy-html').addEventListener('click', () => {
+  const doc = currentDoc();
+  if (doc) copy(domTreeHTML(doc, session.closedRoots), 'the tree as HTML');
+});
+$('copy-data-url').addEventListener('click', () => {
+  const { mode, type, src } = state();
+  const mime = mode.startsWith('xml') ? type : 'text/html';
+  copy(`data:${mime};charset=utf-8,${encodeURIComponent(src)}`, 'the data: URL');
+});
+// Following our own permalink changes nothing, so it keeps a custom size.
+window.addEventListener('hashchange', () => {
+  if (location.hash !== $('permalink').hash) loadFromURL();
+});
 
-loadFromURL();
+loadFromURL({ initial: true });

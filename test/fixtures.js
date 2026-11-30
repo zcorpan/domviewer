@@ -165,37 +165,42 @@ export const richTreeFixtures = [
 `,
   },
   {
-    name: 'quirks mode and visible whitespace',
+    name: 'quirks mode, and symbols only for whitespace-only text',
     // Unclosed, so WebKit's fast path (which ignores quirks mode) bails.
-    markup: '<p> a\n\u00A0',
+    markup: '<p> a<p> \n\t',
     expected: `#document (quirks mode)
   html
     head
     body
       p
-        #text: ·a⏎⍽
+        #text:  a
+      p
+        #text: ␣⏎␉
 `,
   },
   {
     name: 'SVG with an XLink attribute',
-    markup: '<!DOCTYPE html><svg><a xlink:href="#"/></svg>',
+    markup: '<!DOCTYPE html><svg><a xlink:href="#"/></svg><math><mi/></math>',
     expected: `#document
   DOCTYPE: html
   html
     head
     body
-      (SVG) svg
-        (SVG) a (XLink) xlink:href="#"
+      svg svg
+        svg a xlink href="#"
+      math math
+        math mi
 `,
   },
   {
     name: 'XML namespaces and prefixes',
     type: 'application/xml',
-    markup: '<r xmlns:x="urn:x" x:a="1"><x:c/><?pi data?></r>',
+    markup: '<r xmlns:x="urn:x" x:a="1" b="2" xml:lang="en"><x:c/><?pi data?><![CDATA[d]]></r>',
     expected: `#document (application/xml)
-  (no namespace) r (XMLNS) xmlns:x="urn:x" {urn:x} x:a="1"
-    {urn:x} x:c
-    #processing-instruction pi: data
+  null r xmlns x="urn:x" {urn:x} a="1" b="2" xml lang="en"
+    {urn:x} c
+    #processing-instruction: pi data
+    #cdata-section: d
 `,
   },
   {
@@ -208,6 +213,97 @@ export const richTreeFixtures = [
     body
       div
         #shadow-root (open, delegatesFocus, clonable)
+`,
+  },
+];
+
+// From the HTML standard's source, with its links (data-x values) removed.
+export const specDomTree = {
+  markup: '<p>Hello <a href="world.html"><em>wonderful</em> world</a>!</p>',
+  expected: '<ul class="domTree"><li class="t1"><code>p</code><ul><li class="t3"><code>#text</code>: <span data-x="">Hello </span></li><li class="t1"><code>a</code> <span class="t2" data-x=""><code class="attribute name" data-x="">href</code>="<code class="attribute value" data-x="">world.html</code>"</span><ul><li class="t1"><code>em</code><ul><li class="t3"><code>#text</code>: <span data-x="">wonderful</span></li></ul></li><li class="t3"><code>#text</code>: <span data-x=""> world</span></li></ul></li><li class="t3"><code>#text</code>: <span data-x="">!</span></li></ul></li></ul>',
+};
+
+export const html5libFixtures = [
+  {
+    name: 'foster parenting',
+    markup: '<table>a<tr><td>b</table>',
+    expected: `#data
+<table>a<tr><td>b</table>
+#errors
+#script-off
+#document
+| <html>
+|   <head>
+|   <body>
+|     "a"
+|     <table>
+|       <tbody>
+|         <tr>
+|           <td>
+|             "b"
+`,
+  },
+  {
+    name: 'DOCTYPE ids, template, sorted foreign attributes, trailing newline',
+    markup: '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><template><p>x</p></template><svg xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en" xlink:href="#" viewBox="0 0 1 1"></svg>\n',
+    expected: `#data
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><template><p>x</p></template><svg xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en" xlink:href="#" viewBox="0 0 1 1"></svg>
+
+#errors
+#script-off
+#document
+| <!DOCTYPE html "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+| <html>
+|   <head>
+|     <template>
+|       content
+|         <p>
+|           "x"
+|   <body>
+|     <svg svg>
+|       viewBox="0 0 1 1"
+|       xlink href="#"
+|       xml lang="en"
+|       xmlns xlink="http://www.w3.org/1999/xlink"
+|     "
+"
+`,
+  },
+  {
+    name: 'declarative shadow root',
+    markup: '<div><template shadowrootmode="open"><p>Hi</p></template><!--c--></div>',
+    expected: `#data
+<div><template shadowrootmode="open"><p>Hi</p></template><!--c--></div>
+#errors
+#script-off
+#document
+| <html>
+|   <head>
+|   <body>
+|     <div>
+|       shadowroot
+|         <p>
+|           "Hi"
+|       <!-- c -->
+`,
+  },
+  {
+    name: 'processing instruction',
+    markup: '',
+    build() {
+      const doc = new DOMParser().parseFromString('', 'text/html');
+      doc.insertBefore(doc.createProcessingInstruction('php', 'echo 1 '), doc.documentElement);
+      return [doc];
+    },
+    expected: `#data
+
+#errors
+#script-off
+#document
+| <?php echo 1 ?>
+| <html>
+|   <head>
+|   <body>
 `,
   },
 ];
