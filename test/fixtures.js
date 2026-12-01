@@ -3,13 +3,23 @@
 // [root, closedRoots]. `expected` is the output, or {label: output} when
 // browsers implement different versions of the parser.
 
-const html = body => `#document
+const html = body => `#document (quirks mode)
 └── html
     ├── head
     └── body
 ${body}`;
 
 export const domTreeFixtures = [
+  {
+    name: 'whitespace-only text uses symbols; no doctype is quirks mode',
+    markup: '<div>\n  <span> </span>\t</div>',
+    expected: html(`        └── div
+            ├── #text: ⏎␣␣
+            ├── span
+            │   └── #text: ␣
+            └── #text: ␉
+`),
+  },
   {
     name: 'declarative shadow root (book)',
     markup: '<div><template shadowrootmode="open"><p>Hi</p></template><span>light</span></div>',
@@ -39,7 +49,7 @@ export const domTreeFixtures = [
       doc.insertBefore(doc.createProcessingInstruction('php', 'echo 1 '), doc.documentElement);
       return [doc];
     },
-    expected: `#document
+    expected: `#document (quirks mode)
 ├── #processing-instruction php: echo 1\x20
 └── html
     ├── head
@@ -73,7 +83,7 @@ export const domTreeFixtures = [
   {
     name: 'template',
     markup: '<template><p>x</p></template>',
-    expected: `#document
+    expected: `#document (quirks mode)
 └── html
     ├── head
     │   └── template
@@ -100,7 +110,7 @@ export const domTreeFixtures = [
     name: 'XML document with a PI and CDATA',
     type: 'application/xml',
     markup: '<?xml version="1.0"?><?xml-stylesheet href="a.css"?><root><![CDATA[x<y]]><!--c--></root>',
-    expected: `#document
+    expected: `#document (application/xml)
 ├── #processing-instruction xml-stylesheet: href="a.css"
 └── root
     ├── #cdata-section: x<y
@@ -121,7 +131,7 @@ export const domTreeFixtures = [
   {
     name: 'meta content is not template contents',
     markup: '<meta content="x">',
-    expected: `#document
+    expected: `#document (quirks mode)
 └── html
     ├── head
     │   └── meta content="x"

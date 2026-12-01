@@ -56,7 +56,7 @@ export function domTreeLabel(node) {
       return s;
     }
     case 3:
-      return `#text: ${collapse(node.data)}`;
+      return `#text: ${/^[\t\n\f\r ]+$/.test(node.data) ? visibleText(node.data) : collapse(node.data)}`;
     case 4:
       return `#cdata-section: ${collapse(node.data)}`;
     case 7:
@@ -90,7 +90,7 @@ function collapse(data) {
 export function domTree(root, closedRoots) {
   const lines = [];
   const walk = (node, indent, branch) => {
-    lines.push(indent + branch + domTreeLabel(node));
+    lines.push(indent + branch + (node.nodeType === 9 ? documentInfo(node) : domTreeLabel(node)));
     const kids = childrenOf(node, closedRoots);
     const childIndent = indent + (branch === '' ? '' : branch === '└── ' ? '    ' : '│   ');
     kids.forEach((kid, i) => {

@@ -17,7 +17,7 @@ The DOM tree uses the structure of the HTML standard's `<ul class="domTree">` ex
 
 The tree can be copied as:
 
-- **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/). CDATA sections, which that format doesn't cover, come out as `#cdata-section: data`.
+- **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/). CDATA sections, which that format doesn't cover, come out as `#cdata-section: data`. The root line says `(quirks mode)` when the document is, and whitespace-only text is shown with symbols (`#text: ⏎␣␣`).
 - **html5lib-tests**: a [tree construction test](https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md) with the markup, an empty `#errors`, and `#script-on` (live) or `#script-off` (`parseHTMLUnsafe()`). Shadow roots, which the format doesn't cover, come out as `shadowroot`, like `content` for template contents. Not available for XML.
 - **HTML**: the `ul.domTree` markup, ready to paste into the HTML standard.
 
