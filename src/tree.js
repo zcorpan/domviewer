@@ -56,7 +56,7 @@ export function domTreeLabel(node) {
       return s;
     }
     case 3:
-      return `#text: ${/^[\t\n\f\r ]+$/.test(node.data) ? visibleText(node.data) : collapse(node.data)}`;
+      return `#text: ${/^[\t\n\f\r ]+$/.test(node.data) ? visibleText(node.data) : collapse(node.data).trimEnd()}`;
     case 4:
       return `#cdata-section: ${collapse(node.data)}`;
     case 7:
