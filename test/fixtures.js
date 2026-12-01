@@ -139,10 +139,10 @@ export const domTreeFixtures = [
 `,
   },
   {
-    name: 'text whitespace is collapsed and long text truncated',
+    name: 'text whitespace is collapsed and trimmed at the end, and long text truncated',
     markup: `<p>  a\n\tb  </p><p>${'x'.repeat(100)}</p>`,
     expected: html(`        ├── p
-        │   └── #text:  a b\x20
+        │   └── #text:  a b
         └── p
             └── #text: ${'x'.repeat(77)}...
 `),
