@@ -29,7 +29,7 @@ The **Permalink** link holds the markup, mode and size in the URL fragment (`#mo
 
 These resolve next to the viewer, e.g. `<img src=image.png srcset="image@2x.png 2x, image@3x.png 3x">`:
 
-- `image.png` (200×160), `image@0.5x.png` (100×80), `image@2x.png` (400×320), `image@3x.png` (600×480): a wolf in sunglasses. Based on [a photo by Martin Mecnarowski](https://commons.wikimedia.org/wiki/File:Canis_lupus_2_(Martin_Mecnarowski).jpg) ([photomecan.eu](http://www.photomecan.eu/)), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), resized and with sunglasses added. The images are CC BY-SA 3.0 too.
+- `image@0.5x.png` (100×80), `image.png` (200×160), `image@2x.png` (400×320), `image@3x.png` (600×480): a wolf in sunglasses. Based on [a photo by Martin Mecnarowski](https://commons.wikimedia.org/wiki/File:Canis_lupus_2_(Martin_Mecnarowski).jpg) ([photomecan.eu](http://www.photomecan.eu/)), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), resized and with sunglasses added. The images are CC BY-SA 3.0 too.
 
 ## Development
 
