@@ -44,13 +44,13 @@ export function domTreeLabel(node) {
       return s;
     }
     case 3:
-      return `#text: ${/^[\t\n\f\r ]+$/.test(node.data) ? visibleText(node.data) : collapse(node.data).trimEnd()}`;
+      return `#text: ${oneLine(node.data)}`;
     case 4:
-      return `#cdata-section: ${collapse(node.data)}`;
+      return `#cdata-section: ${oneLine(node.data)}`;
     case 7:
-      return `#processing-instruction ${node.target}: ${node.data}`;
+      return `#processing-instruction ${node.target}: ${oneLine(node.data)}`;
     case 8:
-      return `#comment: ${node.data}`;
+      return `#comment: ${oneLine(node.data)}`;
     case 9:
       return '#document';
     case 10:
@@ -70,10 +70,21 @@ function prefix(namespaceURI) {
   return label ? `${label} ` : '';
 }
 
-function collapse(data) {
-  data = data.replace(/\s+/g, ' ');
-  if (data.length > 80) data = data.substring(0, 77) + '...';
-  return data;
+// Character data on one line. Every ASCII whitespace character is shown with a
+// symbol (␣ space, ⏎ newline, ␉ tab, ␌ form feed, ␍ carriage return), except a
+// single space between two other characters, and so is every other C0 control
+// and DEL, as Unicode's Control Pictures (␀, ␁, ..., ␡). That keeps whitespace
+// visible and safe from editors that strip trailing spaces. Long data is cut to
+// 80 characters.
+function oneLine(data) {
+  const ws = /[\t\n\f\r ]/;
+  const line = data.replace(/[\x00-\x20\x7F]/g, (ch, i) => {
+    if (ch === ' ') return i > 0 && !ws.test(data[i - 1]) && i + 1 < data.length && !ws.test(data[i + 1]) ? ' ' : '␣';
+    if (ch === '\n') return '⏎';
+    if (ch === '\x7F') return '␡';
+    return String.fromCharCode(0x2400 + ch.charCodeAt(0));
+  });
+  return line.length > 80 ? line.substring(0, 77) + '...' : line;
 }
 
 // Serializes `root` in the book's `dom-tree` format (without the fence).

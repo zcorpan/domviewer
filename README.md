@@ -48,10 +48,10 @@ Plain text, one node per line, with the tree drawn with `├── `, `│   ` a
 - **Document:** `#document`, with `(quirks mode)` when the document is in quirks mode, and the content type when it isn't `text/html`, e.g., `#document (application/xml)`.
 - **Doctype:** `DOCTYPE: html`, the name only.
 - **Element:** the local name, then each attribute as `name="value"`, values as is (not escaped). Elements in the SVG and MathML namespaces get an `svg ` or `math ` label before the name, and attributes in the XLink, XML and XMLNS namespaces get `xlink `, `xml ` or `xmlns `. HTML elements and attributes in no namespace have no label, and neither do elements in no namespace or in other namespaces, so those look like HTML elements. Prefixes are dropped.
-- **Text:** `#text: ` and the data with whitespace collapsed to single spaces, trimmed at the end and cut to 80 characters with `...`. Text that is only whitespace is shown in full with symbols instead: `␣` space, `⏎` newline, `␉` tab, `␍` carriage return, `␌` form feed.
-- **Comment:** `#comment: data`.
-- **Processing instruction:** `#processing-instruction target: data`.
-- **CDATA section:** `#cdata-section: data`, collapsed and cut like text but not trimmed. The book doesn't use this one.
+- **Text:** `#text: ` and the data on one line. Every [ASCII whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) character is shown with a symbol (`␣` space, `⏎` newline, `␉` tab, `␌` form feed, `␍` carriage return), except a single space between two other characters, so `<p> Hello  world </p>` gives `#text: ␣Hello␣␣world␣` and text that is only whitespace is all symbols (`#text: ⏎␣␣`). Other C0 controls and DEL are shown as their [Control Pictures](https://www.unicode.org/charts/PDF/U2400.pdf) (`␀`, `␁`, …, `␟`, `␡`). This keeps whitespace and controls visible, and safe from editors that strip trailing spaces. Data longer than 80 characters is cut to 77 and `...`.
+- **Comment:** `#comment: data`, on one line like text.
+- **Processing instruction:** `#processing-instruction target: data`, the data on one line like text.
+- **CDATA section:** `#cdata-section: data`, on one line like text. The book doesn't use this one.
 - **Template contents:** `#document-fragment (template contents)`, as the first child of the `template` element (after a shadow root, if any).
 - **Shadow root:** `#shadow-root (open)` or `#shadow-root (closed)`, as the first child of its host.
 
