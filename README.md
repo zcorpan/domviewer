@@ -13,13 +13,13 @@ Live at https://zcorpan.github.io/domviewer/.
 
 Scripts in live modes can call `w(...)` to write to the log. Uncaught errors and unhandled rejections are logged too.
 
-The DOM tree is shown as [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/) renders the [`dom-tree` format](#the-dom-tree-format), in the structure and colors of the HTML standard's `<ul class="domTree">` examples: what you copy as `dom-tree` is what you see. What the format can't show is in tooltips: DOCTYPE identifiers, shadow root flags other than the mode, the namespace of elements and attributes that have no label (e.g., `r (no namespace)` or `x:c (urn:x)` in XML), and the whole data of text that is cut. Shadow roots created with `attachShadow()` in live modes are shown even when closed; closed declarative shadow roots can't be reached from script, so they aren't.
+The DOM tree is shown as [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/) renders the [`dom-tree` format](#the-dom-tree-format), in the structure and colors of the HTML standard's `<ul class="domTree">` examples: what you copy as `dom-tree` is what you see. What the format can't show is in tooltips: DOCTYPE identifiers, shadow root flags other than the mode, prefixes (e.g., `x:c`), and the whole data of text that is cut. Shadow roots created with `attachShadow()` in live modes are shown even when closed; closed declarative shadow roots can't be reached from script, so they aren't.
 
 The tree can be copied as:
 
 - **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/), see [The `dom-tree` format](#the-dom-tree-format).
 - **html5lib-tests**: a [tree construction test](https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md) with the markup, an empty `#errors`, and `#script-on` (live) or `#script-off` (`parseHTMLUnsafe()`). Shadow roots, which the format doesn't cover, come out as `shadowroot`, like `content` for template contents. Not available for XML.
-- **HTML**: the `ul.domTree` markup, ready to paste into the HTML standard. It follows the standard's examples (`data-x=""`, and literal whitespace except in whitespace-only text), and shows what the tree view has in tooltips (DOCTYPE identifiers, shadow root flags, and `null` or `{uri}` for namespaces without a label).
+- **HTML**: the markup of the tree view, without the tooltips, as the book renders a `dom-tree` fence: a `div.dom-tree` with the root line in a `p.domTreeRoot`, then the `ul.domTree`.
 
 The rendered view is full width and resizable vertically. Width and height typed into the inputs are kept in the permalink; drag-resizing isn't. **Mobile** gives a 390×844 frame, resizable in both directions, and keeps its size (dragged or typed) in the permalink. Turning on mobile mode adds a viewport `meta` to the markup if it's still the default. A new session starts in mobile mode when the browser looks like a phone (coarse pointer, or `navigator.userAgentData.mobile`).
 
@@ -41,13 +41,13 @@ Plain text, one node per line, with the tree drawn with `├── `, `│   ` a
         ├── template
         │   └── #document-fragment (template contents)
         │       └── b
-        └── svg svg viewBox="0 0 1 1"
-            └── svg a xlink href="#"
+        └── (svg) svg viewBox="0 0 1 1"
+            └── (svg) a (xlink) href="#"
 ```
 
 - **Document:** `#document`, with `(quirks mode)` when the document is in quirks mode, and the content type when it isn't `text/html`, e.g., `#document (application/xml)`.
 - **Doctype:** `DOCTYPE: html`, the name only.
-- **Element:** the local name, then each attribute as `name="value"`, values as is (not escaped). Elements in the SVG and MathML namespaces get an `svg ` or `math ` label before the name, and attributes in the XLink, XML and XMLNS namespaces get `xlink `, `xml ` or `xmlns `. HTML elements and attributes in no namespace have no label, and neither do elements in no namespace or in other namespaces, so those look like HTML elements. Prefixes are dropped.
+- **Element:** the local name, then each attribute as `name="value"`, values as is (not escaped). A namespace label in parentheses goes before the name: `(svg)`, `(math)`, `(xlink)`, `(xml)` or `(xmlns)` for those namespaces, `(null)` for an element in no namespace, and the namespace itself for others, e.g., `(urn:x) c`. HTML elements and attributes in no namespace have none. Prefixes are dropped.
 - **Text:** `#text: ` and the data on one line. Every [ASCII whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) character is shown with a symbol (`␣` space, `⏎` newline, `␉` tab, `␌` form feed, `␍` carriage return), except a single space between two other characters, so `<p> Hello  world </p>` gives `#text: ␣Hello␣␣world␣` and text that is only whitespace is all symbols (`#text: ⏎␣␣`). Other C0 controls and DEL are shown as their [Control Pictures](https://www.unicode.org/charts/PDF/U2400.pdf) (`␀`, `␁`, …, `␟`, `␡`). This keeps whitespace and controls visible, and safe from editors that strip trailing spaces. Data longer than 80 characters is cut to 77 and `...`.
 - **Comment:** `#comment: data`, on one line like text.
 - **Processing instruction:** `#processing-instruction target: data`, the data on one line like text.

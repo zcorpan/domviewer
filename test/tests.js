@@ -2,7 +2,7 @@ import { domTree, richTree, buildTree, buildView } from '../src/tree.js';
 import { renderDomTree } from './book-dom-tree.js';
 import { html5libTest, html5libProblem } from '../src/html5lib.js';
 import { encodeState, decodeState } from '../src/permalink.js';
-import { domTreeFixtures, richTreeFixtures, html5libFixtures, specDomTree } from './fixtures.js';
+import { domTreeFixtures, richTreeFixtures, html5libFixtures } from './fixtures.js';
 
 const results = [];
 
@@ -81,14 +81,6 @@ for (const [markup, expectProblem] of [
   doc.querySelector('pre').append('\n#b');
   record('html5lib-tests: a tree line starting with "#" can\u2019t be represented',
     Boolean(html5libProblem('', doc)), 'no problem found');
-}
-{
-  const name = 'copy as HTML: matches the HTML standard\u2019s domTree markup';
-  const ours = buildTree(Document.parseHTMLUnsafe(specDomTree.markup).body, document, null, { spec: true });
-  const theirs = document.createElement('div');
-  theirs.innerHTML = specDomTree.expected;
-  record(name, ours.isEqualNode(theirs.firstChild),
-    `expected:\n${specDomTree.expected}\nactual:\n${ours.outerHTML}`);
 }
 // The tree view is what the book renders from the `dom-tree` serialization,
 // apart from the tooltips.
