@@ -1,4 +1,5 @@
-import { domTree, richTree, buildTree } from '../src/tree.js';
+import { domTree, richTree, buildTree, buildView } from '../src/tree.js';
+import { renderDomTree } from './book-dom-tree.js';
 import { html5libTest, html5libProblem } from '../src/html5lib.js';
 import { encodeState, decodeState } from '../src/permalink.js';
 import { domTreeFixtures, richTreeFixtures, html5libFixtures, specDomTree } from './fixtures.js';
@@ -82,12 +83,28 @@ for (const [markup, expectProblem] of [
     Boolean(html5libProblem('', doc)), 'no problem found');
 }
 {
-  const name = 'tree view: matches the HTML standard\u2019s domTree markup';
-  const ours = buildTree(Document.parseHTMLUnsafe(specDomTree.markup).body, document, null, { titles: false });
+  const name = 'copy as HTML: matches the HTML standard\u2019s domTree markup';
+  const ours = buildTree(Document.parseHTMLUnsafe(specDomTree.markup).body, document, null, { spec: true });
   const theirs = document.createElement('div');
   theirs.innerHTML = specDomTree.expected;
   record(name, ours.isEqualNode(theirs.firstChild),
     `expected:\n${specDomTree.expected}\nactual:\n${ours.outerHTML}`);
+}
+// The tree view is what the book renders from the `dom-tree` serialization,
+// apart from the tooltips.
+for (const fixture of [...domTreeFixtures, ...richTreeFixtures]) {
+  const name = `tree view: as the book renders the dom-tree: ${fixture.name}`;
+  try {
+    const [root, closedRoots] = parse(fixture);
+    const ours = buildView(root, document, closedRoots, { titles: false });
+    const warnings = [];
+    const theirs = document.createElement('div');
+    theirs.innerHTML = renderDomTree(domTree(root, closedRoots), w => warnings.push(w));
+    record(name, !warnings.length && ours.isEqualNode(theirs.firstChild),
+      `${warnings.join('\n')}\nexpected:\n${theirs.innerHTML}\nactual:\n${ours.outerHTML}`);
+  } catch (e) {
+    record(name, false, String(e));
+  }
 }
 await checkPermalinks();
 

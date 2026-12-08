@@ -179,14 +179,14 @@ export const richTreeFixtures = [
     name: 'DOCTYPE identifiers',
     markup: '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">',
     expected: `#document
-  DOCTYPE: html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"
+  DOCTYPE: html [html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"]
   html
     head
     body
 `,
   },
   {
-    name: 'quirks mode, and symbols only for whitespace-only text',
+    name: 'quirks mode, and whitespace symbols',
     // Unclosed, so WebKit's fast path (which ignores quirks mode) bails.
     markup: '<p> a<p> \n\t',
     expected: `#document (quirks mode)
@@ -194,7 +194,7 @@ export const richTreeFixtures = [
     head
     body
       p
-        #text:  a
+        #text: ␣a
       p
         #text: ␣⏎␉
 `,
@@ -218,8 +218,8 @@ export const richTreeFixtures = [
     type: 'application/xml',
     markup: '<r xmlns:x="urn:x" x:a="1" b="2" xml:lang="en"><x:c/><?pi data?><![CDATA[d]]></r>',
     expected: `#document (application/xml)
-  null r xmlns x="urn:x" {urn:x} a="1" b="2" xml lang="en"
-    {urn:x} c
+  r xmlns x="urn:x" a="1" b="2" xml lang="en" [r (no namespace)] [x:a (urn:x)]
+    c [x:c (urn:x)]
     #processing-instruction: pi data
     #cdata-section: d
 `,
@@ -233,7 +233,7 @@ export const richTreeFixtures = [
     head
     body
       div
-        #shadow-root (open, delegatesFocus, clonable)
+        #shadow-root (open) [open, delegatesFocus, clonable]
 `,
   },
 ];

@@ -13,13 +13,13 @@ Live at https://zcorpan.github.io/domviewer/.
 
 Scripts in live modes can call `w(...)` to write to the log. Uncaught errors and unhandled rejections are logged too.
 
-The DOM tree uses the structure of the HTML standard's `<ul class="domTree">` examples. It shows every node type, with short namespace labels (`svg`, `math`, `xlink`, `xml`, `xmlns`, `null` for elements in no namespace, or `{uri}`). Text nodes that are only whitespace show it as `␣`, `⏎` and `␉`. Shadow roots created with `attachShadow()` in live modes are shown even when closed; closed declarative shadow roots can't be reached from script, so they aren't.
+The DOM tree is shown as [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/) renders the [`dom-tree` format](#the-dom-tree-format), in the structure and colors of the HTML standard's `<ul class="domTree">` examples: what you copy as `dom-tree` is what you see. What the format can't show is in tooltips: DOCTYPE identifiers, shadow root flags other than the mode, the namespace of elements and attributes that have no label (e.g., `r (no namespace)` or `x:c (urn:x)` in XML), and the whole data of text that is cut. Shadow roots created with `attachShadow()` in live modes are shown even when closed; closed declarative shadow roots can't be reached from script, so they aren't.
 
 The tree can be copied as:
 
 - **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/), see [The `dom-tree` format](#the-dom-tree-format).
 - **html5lib-tests**: a [tree construction test](https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md) with the markup, an empty `#errors`, and `#script-on` (live) or `#script-off` (`parseHTMLUnsafe()`). Shadow roots, which the format doesn't cover, come out as `shadowroot`, like `content` for template contents. Not available for XML.
-- **HTML**: the `ul.domTree` markup, ready to paste into the HTML standard.
+- **HTML**: the `ul.domTree` markup, ready to paste into the HTML standard. It follows the standard's examples (`data-x=""`, and literal whitespace except in whitespace-only text), and shows what the tree view has in tooltips (DOCTYPE identifiers, shadow root flags, and `null` or `{uri}` for namespaces without a label).
 
 The rendered view is full width and resizable vertically. Width and height typed into the inputs are kept in the permalink; drag-resizing isn't. **Mobile** gives a 390×844 frame, resizable in both directions, and keeps its size (dragged or typed) in the permalink. Turning on mobile mode adds a viewport `meta` to the markup if it's still the default. A new session starts in mobile mode when the browser looks like a phone (coarse pointer, or `navigator.userAgentData.mobile`).
 
