@@ -50,7 +50,7 @@ export const domTreeFixtures = [
       return [doc];
     },
     expected: `#document (quirks mode)
-├── #processing-instruction php: echo 1\x20
+├── #processing-instruction php: echo 1␣
 └── html
     ├── head
     └── body
@@ -139,12 +139,23 @@ export const domTreeFixtures = [
 `,
   },
   {
-    name: 'text whitespace is collapsed and trimmed at the end, and long text truncated',
-    markup: `<p>  a\n\tb  </p><p>${'x'.repeat(100)}</p>`,
+    name: 'whitespace and controls in text and comments use symbols, except a single space between other characters; long text is cut',
+    markup: `<p>  a\n\tb  </p><p>${'x'.repeat(100)}</p><p>a  |  b \u00A0c</p><p>x  └── y │\tz</p><!-- c\nd -->`,
+    build() {
+      const doc = new DOMParser().parseFromString(this.markup, 'text/html');
+      doc.body.append('a\fb\rc\x00d\x1Fe\x7Ff g');
+      return [doc];
+    },
     expected: html(`        ├── p
-        │   └── #text:  a b
-        └── p
-            └── #text: ${'x'.repeat(77)}...
+        │   └── #text: ␣␣a⏎␉b␣␣
+        ├── p
+        │   └── #text: ${'x'.repeat(77)}...
+        ├── p
+        │   └── #text: a␣␣|␣␣b \u00A0c
+        ├── p
+        │   └── #text: x␣␣└── y │␉z
+        ├── #comment: ␣c⏎d␣
+        └── #text: a␌b␍c␀d␟e␡f g
 `),
   },
   {
