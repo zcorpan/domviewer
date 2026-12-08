@@ -47,12 +47,12 @@ Plain text, one node per line, with the tree drawn with `├── `, `│   ` a
 
 - **Document:** `#document`, with `(quirks mode)` when the document is in quirks mode, and the content type when it isn't `text/html`, e.g., `#document (application/xml)`.
 - **Doctype:** `DOCTYPE: html`, the name only.
-- **Element:** the local name, then each attribute as `name="value"`, values as is (not escaped). A namespace label in parentheses goes before the name: `(svg)`, `(math)`, `(xlink)`, `(xml)` or `(xmlns)` for those namespaces, `(null)` for an element in no namespace, and the namespace itself for others, e.g., `(urn:x) c`. HTML elements and attributes in no namespace have none. Prefixes are dropped.
-- **Text:** `#text: ` and the data on one line. Every [ASCII whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) character is shown with a symbol (`␣` space, `⏎` newline, `␉` tab, `␌` form feed, `␍` carriage return), except a single space between two other characters, so `<p> Hello  world </p>` gives `#text: ␣Hello␣␣world␣` and text that is only whitespace is all symbols (`#text: ⏎␣␣`). Other C0 controls and DEL are shown as their [Control Pictures](https://www.unicode.org/charts/PDF/U2400.pdf) (`␀`, `␁`, …, `␟`, `␡`). This keeps whitespace and controls visible, and safe from editors that strip trailing spaces. Data longer than 80 characters is cut to 77 and `...`.
+- **Element:** the local name, then each attribute as `name="value"`. A namespace label in parentheses goes before the name: `(svg)`, `(math)`, `(xlink)`, `(xml)` or `(xmlns)` for those namespaces, `(null)` for an element in no namespace, and the namespace itself for others, e.g., `(urn:x) c`. HTML elements and attributes in no namespace have none. Prefixes are dropped. Names, labels and values are written like text (below), with whitespace and control symbols, and a backslash before what would otherwise end them: `\"`, `\=`, `\(` or `\)` in a name (the HTML parser allows all of those, e.g., `<p a"b=c>`), `\)` in a label, and `\"` in a value.
+- **Text:** `#text: ` and the data on one line. Every [ASCII whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) character is shown with a symbol (`␣` space, `⏎` newline, `␉` tab, `␌` form feed, `␍` carriage return), except a single space between two other characters, so `<p> Hello  world </p>` gives `#text: ␣Hello␣␣world␣` and text that is only whitespace is all symbols (`#text: ⏎␣␣`). Other C0 controls and DEL are shown as their [Control Pictures](https://www.unicode.org/charts/PDF/U2400.pdf) (`␀`, `␁`, …, `␟`, `␡`). This keeps whitespace and controls visible, and safe from editors that strip trailing spaces. A backslash escapes a literal symbol or backslash (`\␣`, `\\`), so a bare symbol always stands for whitespace or a control. Data longer than 80 characters is cut to 77 and `...`; data that itself ends in `...` gets its last dot escaped (`#text: Wait..\.`), so a bare `...` at the end always means the data was cut.
 - **Comment:** `#comment: data`, on one line like text.
 - **Processing instruction:** `#processing-instruction target: data`, the data on one line like text.
 - **CDATA section:** `#cdata-section: data`, on one line like text. The book doesn't use this one.
-- **Template contents:** `#document-fragment (template contents)`, as the first child of the `template` element (after a shadow root, if any).
+- **Template contents:** `#document-fragment (template contents)`, as the first child of the `template` element (after a shadow root, if any). Another document fragment, e.g., the root when it's from `createDocumentFragment()`, is plain `#document-fragment`.
 - **Shadow root:** `#shadow-root (open)` or `#shadow-root (closed)`, as the first child of its host.
 
 ### What the format leaves out
@@ -64,19 +64,14 @@ The format shows any node tree, whether it comes from the HTML parser, the XML p
 - **Elements and attributes:** prefixes, and any state that isn't in the node tree, such as custom element state or a form control's value.
 - **Character data:** anything after the first 77 characters of data that is cut.
 - **Shadow roots:** only the mode, not `delegatesFocus`, `serializable`, `clonable` or `slotAssignment`. Closed declarative shadow roots can't be reached from script, so they're not in the tree at all.
-- **Document fragments:** the DOM viewer only shows template contents and shadow roots, so another `DocumentFragment` as the root, e.g., from `createDocumentFragment()`, is labeled `(template contents)` too.
 
 ### Is it unambiguous?
 
-As far as I can tell, a tree line can only be read one way, except for these:
-
-- **Symbols in the data:** text that already contains `␣`, `⏎`, a Control Picture, or ends in `...` looks the same as the whitespace, control or cut data they stand for.
-- **Attribute values:** they're not escaped, so a value with a `"` followed by a space and `name="` reads as two attributes, and a value with a newline breaks the line.
-- **Namespace labels:** a namespace with a space or parenthesis in it can't be told apart from what follows it.
+As far as I can tell, yes: the escapes and symbols mean that a tree line can only be read one way. Doctype names and processing instruction targets aren't escaped, since they can't contain whitespace and nothing that follows them on the line could be confused with them.
 
 ### Does it round-trip?
 
-There's no parser from the format back to a DOM yet. With one that turns the symbols back into the characters they stand for, a tree that the DOM viewer serialized should round-trip from the format to a DOM and back to the same text, apart from the ambiguous cases above, since the first serialization already dropped what the format can't hold. (A hand-written tree may not: `#text: a␣b` comes back as `#text: a b`.) Going the other way, from a DOM to the format and back, loses what's listed above.
+There's no parser from the format back to a DOM yet. With one that turns the escapes and symbols back into the characters they stand for, a tree that the DOM viewer serialized should round-trip from the format to a DOM and back to the same text, since the first serialization already dropped what the format can't hold. (A hand-written tree may not: `#text: a␣b` comes back as `#text: a b`.) Going the other way, from a DOM to the format and back, loses what's listed above.
 
 ## Test files
 
