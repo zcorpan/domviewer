@@ -102,24 +102,23 @@ function encode(str, specials = '') {
 const encodeName = name => encode(name, '"=()');
 const encodeValue = value => encode(value, '"');
 
-// Character data is also cut to 80 characters, ending in `...`. Data that
-// itself ends in `...` gets its last dot escaped, so a bare `...` at the end
-// always means the data was cut.
+// Character data is also cut to 80 characters, ending in `[…]`. A literal `[…]`
+// in the data is escaped as `\[…]`, so a bare `[…]` always means the data was
+// cut.
 function encodeData(data) {
   return dataLine(data).line;
 }
 
 function dataLine(data) {
-  let line = encode(data);
-  if (line.endsWith('...')) line = `${line.slice(0, -1)}\\.`;
+  const line = encode(data).replaceAll('[…]', '\\[…]');
   return line.length > 80 ? { line: cut(line), cut: true } : { line, cut: false };
 }
 
-// Cuts `line` to 77 characters and `...`, without leaving half an escape.
+// Cuts `line` to 77 characters and `[…]`, without leaving half an escape.
 function cut(line) {
   let kept = line.substring(0, 77);
   if (/(?:^|[^\\])(?:\\\\)*\\$/.test(kept)) kept = kept.slice(0, -1);
-  return kept + '...';
+  return kept + '[…]';
 }
 
 // Serializes `root` in the book's `dom-tree` format (without the fence).

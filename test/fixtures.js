@@ -149,7 +149,7 @@ export const domTreeFixtures = [
     expected: html(`        ├── p
         │   └── #text: ␣␣a⏎␉b␣␣
         ├── p
-        │   └── #text: ${'x'.repeat(77)}...
+        │   └── #text: ${'x'.repeat(77)}[…]
         ├── p
         │   └── #text: a␣␣|␣␣b \u00A0c
         ├── p
@@ -159,14 +159,21 @@ export const domTreeFixtures = [
 `),
   },
   {
-    name: 'escapes: names, values, literal symbols and backslashes, data ending in ...',
-    markup: `<p a"b=c (d)=1 =e title='x" y="z' data-x="\\ ␣">Wait...</p><a(b)>x␣\\y</a(b)><p>${'y'.repeat(90)}...</p>`,
+    name: 'escapes: names, values, literal symbols and backslashes, and a literal cut marker',
+    markup: `<p a"b=c (d)=1 =e title='x" y="z' data-x="\\ ␣">Wait […] and ...</p><a(b)>x␣\\y</a(b)><p>${'y'.repeat(90)}</p>`,
     expected: html(`        ├── p a\\"b="c" \\(d\\)="1" \\=e="" title="x\\" y=\\"z" data-x="\\\\ \\␣"
-        │   └── #text: Wait..\\.
+        │   └── #text: Wait \\[…] and ...
         ├── a\\(b\\)
         │   └── #text: x\\␣\\\\y
         └── p
-            └── #text: ${'y'.repeat(77)}...
+            └── #text: ${'y'.repeat(77)}[…]
+`),
+  },
+  {
+    name: 'cutting doesn\u2019t leave half an escape',
+    markup: `<p>${'z'.repeat(76)}\\${'z'.repeat(10)}</p>`,
+    expected: html(`        └── p
+            └── #text: ${'z'.repeat(76)}[…]
 `),
   },
   {
