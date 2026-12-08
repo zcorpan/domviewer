@@ -76,14 +76,18 @@ function prefix(namespaceURI) {
 // and DEL, as Unicode's Control Pictures (␀, ␁, ..., ␡). That keeps whitespace
 // visible and safe from editors that strip trailing spaces. Long data is cut to
 // 80 characters.
-function oneLine(data) {
+function symbolize(data) {
   const ws = /[\t\n\f\r ]/;
-  const line = data.replace(/[\x00-\x20\x7F]/g, (ch, i) => {
+  return data.replace(/[\x00-\x20\x7F]/g, (ch, i) => {
     if (ch === ' ') return i > 0 && !ws.test(data[i - 1]) && i + 1 < data.length && !ws.test(data[i + 1]) ? ' ' : '␣';
     if (ch === '\n') return '⏎';
     if (ch === '\x7F') return '␡';
     return String.fromCharCode(0x2400 + ch.charCodeAt(0));
   });
+}
+
+function oneLine(data) {
+  const line = symbolize(data);
   return line.length > 80 ? line.substring(0, 77) + '...' : line;
 }
 
@@ -156,64 +160,92 @@ export function documentInfo(doc) {
   return '#document' + (notes.length ? ` (${notes.join(', ')})` : '');
 }
 
-// Builds the `ul.domTree` for `root`'s children in `doc`. With `titles`,
-// elements and namespaced attributes get their qualified name and namespace
-// as a tooltip (left out when copying).
-function builder(doc, closedRoots, { titles = true, recurse = true } = {}) {
+// Builds the `ul.domTree` for `root`'s children in `doc`.
+//
+// By default this is what the book renders for the `dom-tree` serialization:
+// the same labels, whitespace symbols and cut text, so the view and a copied
+// fence look the same. What the format can't hold (DOCTYPE identifiers, shadow
+// root flags other than the mode, qualified names and namespaces that have no
+// label, the rest of cut text) goes in tooltips, with `titles`.
+//
+// With `spec`, it's the markup the HTML standard uses instead: `data-x=""`,
+// literal whitespace except in whitespace-only text, every namespace labeled,
+// DOCTYPE identifiers shown, and no tooltips.
+function builder(doc, closedRoots, { titles = true, recurse = true, spec = false } = {}) {
+  titles &&= !spec;
   const el = (name, attrs, ...kids) => {
     const e = doc.createElement(name);
     for (const [k, v] of Object.entries(attrs ?? {})) e.setAttribute(k, v);
     e.append(...kids);
     return e;
   };
+  const x = spec ? { 'data-x': '' } : {};
+  const tip = title => (titles && title ? { title } : {});
   const code = (text, attrs) => el('code', attrs, text);
-  const span = (text, attrs) => el('span', { 'data-x': '', ...attrs }, text);
+  // Character data: as in the standard with `spec` (symbols only for
+  // whitespace-only text), otherwise as in the format, with the whole data in
+  // the tooltip when it's cut.
+  const data = (text, isText) => spec
+    ? el('span', x, isText ? visibleText(text) : text)
+    : el('span', tip(symbolize(text).length > 80 ? text : null), oneLine(text));
   const nsLabelEl = label => el('span', { class: 'ns' }, label);
-  const describe = (node, title) => (titles && title ? { title } : {});
+  const elementNs = node => spec ? shortNs(node.namespaceURI, true) : SHORT_NS.get(node.namespaceURI);
+  const attrNs = attr => spec ? shortNs(attr.namespaceURI, false) : SHORT_NS.get(attr.namespaceURI);
 
   const item = node => {
     const li = el('li', { class: `t${node.nodeType}` });
     switch (node.nodeType) {
       case 1: {
-        const ns = shortNs(node.namespaceURI, true);
+        const ns = elementNs(node);
         if (ns) li.append(nsLabelEl(ns), ' ');
+        // A tooltip only where the label doesn't already say it all.
+        const said = (n, label, isElement) => (!n.prefix || n.prefix === label) &&
+          (label ? label === SHORT_NS.get(n.namespaceURI) : isElement ? n.namespaceURI === NS.html : !n.namespaceURI);
         const qname = (node.prefix ? `${node.prefix}:` : '') + node.localName;
-        const plainHTML = node.namespaceURI === NS.html && !node.prefix;
-        li.append(code(node.localName, describe(node, plainHTML ? null
-          : qname + (node.namespaceURI ? ` (${node.namespaceURI})` : ''))));
+        li.append(code(node.localName, tip(said(node, ns, true) ? null
+          : qname + (node.namespaceURI ? ` (${node.namespaceURI})` : ' (no namespace)'))));
         for (const attr of node.attributes) {
-          const t2 = el('span', { 'data-x': '', class: 't2', ...describe(attr,
-            attr.namespaceURI ? `${attr.name} (${attr.namespaceURI})` : null) });
-          const attrNs = shortNs(attr.namespaceURI, false);
-          if (attrNs) t2.append(nsLabelEl(attrNs), ' ');
-          t2.append(code(attr.localName, { class: 'attribute name', 'data-x': '' }), '="',
-            code(attr.value, { class: 'attribute value', 'data-x': '' }), '"');
+          const label = attrNs(attr);
+          const t2 = el('span', { ...x, class: 't2', ...tip(said(attr, label, false) ? null
+            : `${attr.name} (${attr.namespaceURI})`) });
+          if (label) t2.append(nsLabelEl(label), ' ');
+          t2.append(code(attr.localName, { class: 'attribute name', ...x }), '="',
+            code(attr.value, { class: 'attribute value', ...x }), '"');
           li.append(' ', t2);
         }
         break;
       }
       case 3:
-        li.append(code('#text'), ': ', span(visibleText(node.data)));
+        li.append(code('#text'), ': ', data(node.data, true));
         break;
       case 4:
-        li.append(code('#cdata-section'), ': ', span(node.data));
+        li.append(code('#cdata-section'), ': ', data(node.data));
         break;
       case 7:
-        li.append(code('#processing-instruction'), ': ', span(`${node.target} ${node.data}`));
+        li.append(code('#processing-instruction'), ': ', data(node.data));
+        li.lastChild.textContent = `${node.target} ${li.lastChild.textContent}`;
         break;
       case 8:
-        li.append(code('#comment'), ': ', span(node.data));
+        li.append(code('#comment'), ': ', data(node.data));
         break;
-      case 10:
-        li.append('DOCTYPE: ', code(node.name, { 'data-x': '' }));
-        if (node.publicId) li.append(' PUBLIC "', code(node.publicId, { 'data-x': '' }), '"');
-        if (node.systemId) {
-          li.append(node.publicId ? ' "' : ' SYSTEM "', code(node.systemId, { 'data-x': '' }), '"');
+      case 10: {
+        const ids = (node.publicId ? ` PUBLIC "${node.publicId}"` : '') +
+          (node.systemId ? `${node.publicId ? '' : ' SYSTEM'} "${node.systemId}"` : '');
+        li.append('DOCTYPE: ', code(node.name, { ...x, ...tip(ids ? `${node.name}${ids}` : null) }));
+        if (spec && node.publicId) li.append(' PUBLIC "', code(node.publicId, x), '"');
+        if (spec && node.systemId) {
+          li.append(node.publicId ? ' "' : ' SYSTEM "', code(node.systemId, x), '"');
         }
         break;
+      }
       case 11:
-        if (isShadowRoot(node)) li.append(code('#shadow-root'), ` (${shadowFlags(node)})`);
-        else li.append(code('#document-fragment'), ' (template contents)');
+        if (isShadowRoot(node)) {
+          const flags = shadowFlags(node);
+          li.append(code('#shadow-root', tip(flags === node.mode ? null : flags)),
+            ` (${spec ? flags : node.mode})`);
+        } else {
+          li.append(code('#document-fragment'), ' (template contents)');
+        }
         break;
       default:
         li.append(code(`#node (${node.nodeType})`));
@@ -232,40 +264,60 @@ export function buildTree(root, doc, closedRoots, opts) {
   return ul;
 }
 
+// The tree view: the root line, then the tree, as the book renders them.
+export function buildView(root, doc, closedRoots, opts) {
+  const div = doc.createElement('div');
+  div.className = 'dom-tree';
+  const p = doc.createElement('p');
+  p.className = 'domTreeRoot';
+  const [, name, notes] = /^(\S+)(?: (.*))?$/.exec(root.nodeType === 9 ? documentInfo(root) : domTreeLabel(root));
+  const code = doc.createElement('code');
+  code.textContent = name;
+  p.append(code);
+  if (notes) p.append(` ${notes}`);
+  div.append(p, buildTree(root, doc, closedRoots, opts));
+  return div;
+}
+
 // One-line description of a node, e.g. for the log.
 export function nodeLabel(node, doc = document) {
   if (node.nodeType === 9) return documentInfo(node);
   return builder(doc, null, { titles: false, recurse: false }).item(node).textContent;
 }
 
-// The tree as HTML to paste into the standard or the book.
+// The tree as HTML to paste into the standard.
 export function domTreeHTML(root, closedRoots, doc = document) {
-  return buildTree(root, doc, closedRoots, { titles: false }).outerHTML;
+  return buildTree(root, doc, closedRoots, { spec: true }).outerHTML;
 }
 
-// Plain-text rendering of the tree view, for tests.
+// Plain-text rendering of the tree view, for tests: the root line, then one
+// line per node, indented, with tooltips in brackets.
 export function richTree(root, closedRoots, doc = document) {
-  const lines = [root.nodeType === 9 ? documentInfo(root) : '#document-fragment'];
+  const view = buildView(root, doc, closedRoots);
+  const lines = [view.firstChild.textContent];
   const walk = (ul, depth) => {
     for (const li of ul.children) {
       let label = '';
-      for (const kid of li.childNodes) if (kid.localName !== 'ul') label += kid.textContent;
-      lines.push('  '.repeat(depth) + label);
+      const tips = [];
+      for (const kid of li.childNodes) {
+        if (kid.localName === 'ul') continue;
+        label += kid.textContent;
+        if (kid.nodeType === 1) {
+          for (const e of [kid, ...kid.querySelectorAll('[title]')]) if (e.title) tips.push(`[${e.title}]`);
+        }
+      }
+      lines.push('  '.repeat(depth) + [label, ...tips].join(' '));
       const sub = li.querySelector(':scope > ul');
       if (sub) walk(sub, depth + 1);
     }
   };
-  walk(buildTree(root, doc, closedRoots, { titles: false }), 1);
+  walk(view.lastChild, 1);
   return lines.join('\n') + '\n';
 }
 
 // Renders the tree view into `container`.
 export function renderTree(root, container, closedRoots) {
-  const doc = container.ownerDocument;
-  const info = doc.createElement('p');
-  info.className = 'doc-info';
-  info.textContent = root.nodeType === 9 ? documentInfo(root) : '';
-  container.replaceChildren(info, buildTree(root, doc, closedRoots));
+  container.replaceChildren(buildView(root, container.ownerDocument, closedRoots));
 }
 
 // Roots to observe for mutations: the document plus every shadow root and
