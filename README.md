@@ -17,13 +17,43 @@ The DOM tree uses the structure of the HTML standard's `<ul class="domTree">` ex
 
 The tree can be copied as:
 
-- **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/). CDATA sections, which that format doesn't cover, come out as `#cdata-section: data`. The root line says `(quirks mode)` when the document is, whitespace-only text is shown with symbols (`#text: ⏎␣␣`), and other text has its whitespace collapsed and trimmed at the end, so editors that strip trailing spaces leave it alone.
+- **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/), see [The `dom-tree` format](#the-dom-tree-format).
 - **html5lib-tests**: a [tree construction test](https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md) with the markup, an empty `#errors`, and `#script-on` (live) or `#script-off` (`parseHTMLUnsafe()`). Shadow roots, which the format doesn't cover, come out as `shadowroot`, like `content` for template contents. Not available for XML.
 - **HTML**: the `ul.domTree` markup, ready to paste into the HTML standard.
 
 The rendered view is full width and resizable vertically. Width and height typed into the inputs are kept in the permalink; drag-resizing isn't. **Mobile** gives a 390×844 frame, resizable in both directions, and keeps its size (dragged or typed) in the permalink. Turning on mobile mode adds a viewport `meta` to the markup if it's still the default. A new session starts in mobile mode when the browser looks like a phone (coarse pointer, or `navigator.userAgentData.mobile`).
 
 The **Permalink** link holds the markup, mode and size in the URL fragment (`#mode=…&mobile&w=…&h=…&src=…`, or `z=…` with deflate-compressed markup when that's shorter). Typing doesn't change the URL bar. **Reset** applies the state in the current URL, or a blank session if it has none. **Copy data: URL** copies the markup as a `data:` URL.
+
+## The `dom-tree` format
+
+Plain text, one node per line, with the tree drawn with `├── `, `│   ` and `└── `:
+
+```dom-tree
+#document (quirks mode)
+└── html
+    ├── head
+    └── body
+        ├── p class="note"
+        │   ├── #text: Hello world
+        │   └── #comment: x
+        ├── #text: ⏎␣␣
+        ├── template
+        │   └── #document-fragment (template contents)
+        │       └── b
+        └── svg svg viewBox="0 0 1 1"
+            └── svg a xlink href="#"
+```
+
+- **Document:** `#document`, with `(quirks mode)` when the document is in quirks mode, and the content type when it isn't `text/html`, e.g., `#document (application/xml)`.
+- **Doctype:** `DOCTYPE: html`, the name only.
+- **Element:** the local name, then each attribute as `name="value"`, values as is (not escaped). Elements in the SVG and MathML namespaces get an `svg ` or `math ` label before the name, and attributes in the XLink, XML and XMLNS namespaces get `xlink `, `xml ` or `xmlns `. HTML elements and attributes in no namespace have no label, and neither do elements in no namespace or in other namespaces, so those look like HTML elements. Prefixes are dropped.
+- **Text:** `#text: ` and the data with whitespace collapsed to single spaces, trimmed at the end and cut to 80 characters with `...`. Text that is only whitespace is shown in full with symbols instead: `␣` space, `⏎` newline, `␉` tab, `␍` carriage return, `␌` form feed.
+- **Comment:** `#comment: data`.
+- **Processing instruction:** `#processing-instruction target: data`.
+- **CDATA section:** `#cdata-section: data`, collapsed and cut like text but not trimmed. The book doesn't use this one.
+- **Template contents:** `#document-fragment (template contents)`, as the first child of the `template` element (after a shadow root, if any).
+- **Shadow root:** `#shadow-root (open)` or `#shadow-root (closed)`, as the first child of its host.
 
 ## Test files
 
