@@ -33,73 +33,107 @@ export function childrenOf(node, closedRoots) {
   return children;
 }
 
-// Label for the book's `dom-tree` format.
-export function domTreeLabel(node) {
+// Label for the book's `dom-tree` format. `parent` tells template contents
+// apart from other document fragments.
+export function domTreeLabel(node, parent) {
   switch (node.nodeType) {
     case 1: {
-      let s = prefix(nsLabel(node.namespaceURI, true)) + node.localName;
+      let s = prefix(nsLabel(node.namespaceURI, true)) + encodeName(node.localName);
       for (const attr of node.attributes) {
-        s += ` ${prefix(nsLabel(attr.namespaceURI, false))}${attr.localName}="${attr.value}"`;
+        s += ` ${prefix(nsLabel(attr.namespaceURI, false))}${encodeName(attr.localName)}="${encodeValue(attr.value)}"`;
       }
       return s;
     }
     case 3:
-      return `#text: ${oneLine(node.data)}`;
+      return `#text: ${encodeData(node.data)}`;
     case 4:
-      return `#cdata-section: ${oneLine(node.data)}`;
+      return `#cdata-section: ${encodeData(node.data)}`;
     case 7:
-      return `#processing-instruction ${node.target}: ${oneLine(node.data)}`;
+      return `#processing-instruction ${node.target}: ${encodeData(node.data)}`;
     case 8:
-      return `#comment: ${oneLine(node.data)}`;
+      return `#comment: ${encodeData(node.data)}`;
     case 9:
       return '#document';
     case 10:
       return `DOCTYPE: ${node.name}`;
     case 11:
       if (isShadowRoot(node)) return `#shadow-root (${node.mode})`;
-      return '#document-fragment (template contents)';
+      return isTemplateContents(node, parent) ? '#document-fragment (template contents)' : '#document-fragment';
     default:
       return `#node (${node.nodeType})`;
   }
 }
 
+function isTemplateContents(node, parent) {
+  return parent != null && isTemplate(parent) && parent.content === node;
+}
+
 function prefix(label) {
-  return label ? `(${label}) ` : '';
+  return label ? `(${encode(label, ')')}) ` : '';
 }
 
-// Character data on one line. Every ASCII whitespace character is shown with a
-// symbol (␣ space, ⏎ newline, ␉ tab, ␌ form feed, ␍ carriage return), except a
-// single space between two other characters, and so is every other C0 control
-// and DEL, as Unicode's Control Pictures (␀, ␁, ..., ␡). That keeps whitespace
-// visible and safe from editors that strip trailing spaces. Long data is cut to
-// 80 characters.
-function symbolize(data) {
+// Strings in the format are written on one line, and so that a line can only
+// be read one way:
+//
+// - A backslash escapes the character after it: `\` itself, a literal symbol
+//   (␣, ⏎ or a Control Picture, U+2400 to U+2421), and `specials`, the
+//   characters that would otherwise end the string: `"=()` in names, `)` in
+//   namespace labels, `"` in attribute values.
+// - Every ASCII whitespace character is shown with a symbol (␣ space, ⏎
+//   newline, ␉ tab, ␌ form feed, ␍ carriage return), except a single space
+//   between two other characters, and so is every other C0 control and DEL, as
+//   its Control Picture (␀, ␁, ..., ␡). That keeps them visible and safe from
+//   editors that strip trailing spaces.
+function encode(str, specials = '') {
   const ws = /[\t\n\f\r ]/;
-  return data.replace(/[\x00-\x20\x7F]/g, (ch, i) => {
-    if (ch === ' ') return i > 0 && !ws.test(data[i - 1]) && i + 1 < data.length && !ws.test(data[i + 1]) ? ' ' : '␣';
-    if (ch === '\n') return '⏎';
-    if (ch === '\x7F') return '␡';
-    return String.fromCharCode(0x2400 + ch.charCodeAt(0));
-  });
+  let out = '';
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '\\' || specials.includes(ch) || /[\u2400-\u2421\u2423\u23CE]/.test(ch)) out += `\\${ch}`;
+    else if (ch === ' ') out += i > 0 && !ws.test(str[i - 1]) && i + 1 < str.length && !ws.test(str[i + 1]) ? ' ' : '␣';
+    else if (ch === '\n') out += '⏎';
+    else if (ch === '\x7F') out += '␡';
+    else if (ch < ' ') out += String.fromCharCode(0x2400 + ch.charCodeAt(0));
+    else out += ch;
+  }
+  return out;
 }
 
-function oneLine(data) {
-  const line = symbolize(data);
-  return line.length > 80 ? line.substring(0, 77) + '...' : line;
+const encodeName = name => encode(name, '"=()');
+const encodeValue = value => encode(value, '"');
+
+// Character data is also cut to 80 characters, ending in `...`. Data that
+// itself ends in `...` gets its last dot escaped, so a bare `...` at the end
+// always means the data was cut.
+function encodeData(data) {
+  return dataLine(data).line;
+}
+
+function dataLine(data) {
+  let line = encode(data);
+  if (line.endsWith('...')) line = `${line.slice(0, -1)}\\.`;
+  return line.length > 80 ? { line: cut(line), cut: true } : { line, cut: false };
+}
+
+// Cuts `line` to 77 characters and `...`, without leaving half an escape.
+function cut(line) {
+  let kept = line.substring(0, 77);
+  if (/(?:^|[^\\])(?:\\\\)*\\$/.test(kept)) kept = kept.slice(0, -1);
+  return kept + '...';
 }
 
 // Serializes `root` in the book's `dom-tree` format (without the fence).
 export function domTree(root, closedRoots) {
   const lines = [];
-  const walk = (node, indent, branch) => {
-    lines.push(indent + branch + (node.nodeType === 9 ? documentInfo(node) : domTreeLabel(node)));
+  const walk = (node, parent, indent, branch) => {
+    lines.push(indent + branch + (node.nodeType === 9 ? documentInfo(node) : domTreeLabel(node, parent)));
     const kids = childrenOf(node, closedRoots);
     const childIndent = indent + (branch === '' ? '' : branch === '└── ' ? '    ' : '│   ');
     kids.forEach((kid, i) => {
-      walk(kid, childIndent, i === kids.length - 1 ? '└── ' : '├── ');
+      walk(kid, node, childIndent, i === kids.length - 1 ? '└── ' : '├── ');
     });
   };
-  walk(root, '', '');
+  walk(root, null, '', '');
   return lines.join('\n') + '\n';
 }
 
@@ -154,30 +188,33 @@ function builder(doc, closedRoots, { titles = true, recurse = true } = {}) {
   const el = (name, attrs, ...kids) => {
     const e = doc.createElement(name);
     for (const [k, v] of Object.entries(attrs ?? {})) e.setAttribute(k, v);
-    e.append(...kids);
+    e.append(...kids.filter(kid => kid !== ''));
     return e;
   };
   const tip = title => (titles && title ? { title } : {});
   const code = (text, attrs) => el('code', attrs, text);
   // Character data, with the whole data in the tooltip when it's cut.
-  const data = text => el('span', tip(symbolize(text).length > 80 ? text : null), oneLine(text));
-  const nsLabelEl = label => el('span', { class: 'ns' }, `(${label})`);
+  const data = text => {
+    const { line, cut } = dataLine(text);
+    return el('span', tip(cut ? text : null), line);
+  };
+  const nsLabelEl = label => el('span', { class: 'ns' }, prefix(label).slice(0, -1));
   // The qualified name as a tooltip, when there's a prefix the label doesn't show.
   const qname = (n, label) => tip(n.prefix && n.prefix !== label ? `${n.prefix}:${n.localName}` : null);
 
-  const item = node => {
+  const item = (node, parent) => {
     const li = el('li', { class: `t${node.nodeType}` });
     switch (node.nodeType) {
       case 1: {
         const ns = nsLabel(node.namespaceURI, true);
         if (ns) li.append(nsLabelEl(ns), ' ');
-        li.append(code(node.localName, qname(node, ns)));
+        li.append(code(encodeName(node.localName), qname(node, ns)));
         for (const attr of node.attributes) {
           const label = nsLabel(attr.namespaceURI, false);
           const t2 = el('span', { class: 't2', ...qname(attr, label) });
           if (label) t2.append(nsLabelEl(label), ' ');
-          t2.append(code(attr.localName, { class: 'attribute name' }), '="',
-            code(attr.value, { class: 'attribute value' }), '"');
+          t2.append(code(encodeName(attr.localName), { class: 'attribute name' }), '="',
+            code(encodeValue(attr.value), { class: 'attribute value' }), '"');
           li.append(' ', t2);
         }
         break;
@@ -207,22 +244,23 @@ function builder(doc, closedRoots, { titles = true, recurse = true } = {}) {
           li.append(code('#shadow-root', tip(flags === node.mode ? null : flags)),
             ` (${node.mode})`);
         } else {
-          li.append(code('#document-fragment'), ' (template contents)');
+          li.append(code('#document-fragment'));
+          if (isTemplateContents(node, parent)) li.append(' (template contents)');
         }
         break;
       default:
         li.append(code(`#node (${node.nodeType})`));
     }
     const kids = recurse ? childrenOf(node, closedRoots) : [];
-    if (kids.length) li.append(list(kids));
+    if (kids.length) li.append(list(kids, node));
     return li;
   };
-  const list = nodes => el('ul', null, ...nodes.map(item));
+  const list = (nodes, parent) => el('ul', null, ...nodes.map(node => item(node, parent)));
   return { item, list };
 }
 
 export function buildTree(root, doc, closedRoots, opts) {
-  const ul = builder(doc, closedRoots, opts).list(childrenOf(root, closedRoots));
+  const ul = builder(doc, closedRoots, opts).list(childrenOf(root, closedRoots), root);
   ul.className = 'domTree';
   return ul;
 }

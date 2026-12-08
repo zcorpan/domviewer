@@ -159,6 +159,41 @@ export const domTreeFixtures = [
 `),
   },
   {
+    name: 'escapes: names, values, literal symbols and backslashes, data ending in ...',
+    markup: `<p a"b=c (d)=1 =e title='x" y="z' data-x="\\ ␣">Wait...</p><a(b)>x␣\\y</a(b)><p>${'y'.repeat(90)}...</p>`,
+    expected: html(`        ├── p a\\"b="c" \\(d\\)="1" \\=e="" title="x\\" y=\\"z" data-x="\\\\ \\␣"
+        │   └── #text: Wait..\\.
+        ├── a\\(b\\)
+        │   └── #text: x\\␣\\\\y
+        └── p
+            └── #text: ${'y'.repeat(77)}...
+`),
+  },
+  {
+    name: 'namespace label with a space and a parenthesis',
+    build() {
+      const doc = Document.parseHTMLUnsafe('');
+      const x = doc.createElementNS('urn:a b)c', 'x');
+      x.setAttributeNS('urn:a b)c', 'q', '1');
+      doc.body.append(x);
+      return [doc];
+    },
+    expected: html(`        └── (urn:a b\\)c) x (urn:a b\\)c) q="1"
+`),
+  },
+  {
+    name: 'a document fragment that is not template contents',
+    build() {
+      const doc = Document.parseHTMLUnsafe('');
+      const fragment = doc.createDocumentFragment();
+      fragment.append(doc.createElement('p'));
+      return [fragment];
+    },
+    expected: `#document-fragment
+└── p
+`,
+  },
+  {
     name: 'closed shadow root captured from attachShadow()',
     build() {
       const doc = new DOMParser().parseFromString('<div></div>', 'text/html');
