@@ -96,13 +96,13 @@ export const domTreeFixtures = [
   {
     name: 'SVG and MathML',
     markup: '<svg viewBox="0 0 1 1"><foreignObject><p>x</p></foreignObject><a xlink:href="#"/></svg><math><mi>x</mi></math>',
-    expected: html(`        ├── (SVG) svg viewBox="0 0 1 1"
-        │   ├── (SVG) foreignObject
+    expected: html(`        ├── svg svg viewBox="0 0 1 1"
+        │   ├── svg foreignObject
         │   │   └── p
         │   │       └── #text: x
-        │   └── (SVG) a (XLink) href="#"
-        └── (MathML) math
-            └── (MathML) mi
+        │   └── svg a xlink href="#"
+        └── math math
+            └── math mi
                 └── #text: x
 `),
   },
