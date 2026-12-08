@@ -96,13 +96,13 @@ export const domTreeFixtures = [
   {
     name: 'SVG and MathML',
     markup: '<svg viewBox="0 0 1 1"><foreignObject><p>x</p></foreignObject><a xlink:href="#"/></svg><math><mi>x</mi></math>',
-    expected: html(`        ├── svg svg viewBox="0 0 1 1"
-        │   ├── svg foreignObject
+    expected: html(`        ├── (svg) svg viewBox="0 0 1 1"
+        │   ├── (svg) foreignObject
         │   │   └── p
         │   │       └── #text: x
-        │   └── svg a xlink href="#"
-        └── math math
-            └── math mi
+        │   └── (svg) a (xlink) href="#"
+        └── (math) math
+            └── (math) mi
                 └── #text: x
 `),
   },
@@ -112,7 +112,7 @@ export const domTreeFixtures = [
     markup: '<?xml version="1.0"?><?xml-stylesheet href="a.css"?><root><![CDATA[x<y]]><!--c--></root>',
     expected: `#document (application/xml)
 ├── #processing-instruction xml-stylesheet: href="a.css"
-└── root
+└── (null) root
     ├── #cdata-section: x<y
     └── #comment: c
 `,
@@ -207,10 +207,10 @@ export const richTreeFixtures = [
   html
     head
     body
-      svg svg
-        svg a xlink href="#"
-      math math
-        math mi
+      (svg) svg
+        (svg) a (xlink) href="#"
+      (math) math
+        (math) mi
 `,
   },
   {
@@ -218,8 +218,8 @@ export const richTreeFixtures = [
     type: 'application/xml',
     markup: '<r xmlns:x="urn:x" x:a="1" b="2" xml:lang="en"><x:c/><?pi data?><![CDATA[d]]></r>',
     expected: `#document (application/xml)
-  r xmlns x="urn:x" a="1" b="2" xml lang="en" [r (no namespace)] [x:a (urn:x)]
-    c [x:c (urn:x)]
+  (null) r (xmlns) x="urn:x" (urn:x) a="1" b="2" (xml) lang="en" [x:a]
+    (urn:x) c [x:c]
     #processing-instruction: pi data
     #cdata-section: d
 `,
@@ -237,12 +237,6 @@ export const richTreeFixtures = [
 `,
   },
 ];
-
-// From the HTML standard's source, with its links (data-x values) removed.
-export const specDomTree = {
-  markup: '<p>Hello <a href="world.html"><em>wonderful</em> world</a>!</p>',
-  expected: '<ul class="domTree"><li class="t1"><code>p</code><ul><li class="t3"><code>#text</code>: <span data-x="">Hello </span></li><li class="t1"><code>a</code> <span class="t2" data-x=""><code class="attribute name" data-x="">href</code>="<code class="attribute value" data-x="">world.html</code>"</span><ul><li class="t1"><code>em</code><ul><li class="t3"><code>#text</code>: <span data-x="">wonderful</span></li></ul></li><li class="t3"><code>#text</code>: <span data-x=""> world</span></li></ul></li><li class="t3"><code>#text</code>: <span data-x="">!</span></li></ul></li></ul>',
-};
 
 export const html5libFixtures = [
   {

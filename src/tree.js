@@ -37,9 +37,9 @@ export function childrenOf(node, closedRoots) {
 export function domTreeLabel(node) {
   switch (node.nodeType) {
     case 1: {
-      let s = prefix(node.namespaceURI) + node.localName;
+      let s = prefix(nsLabel(node.namespaceURI, true)) + node.localName;
       for (const attr of node.attributes) {
-        s += ` ${prefix(attr.namespaceURI)}${attr.localName}="${attr.value}"`;
+        s += ` ${prefix(nsLabel(attr.namespaceURI, false))}${attr.localName}="${attr.value}"`;
       }
       return s;
     }
@@ -63,11 +63,8 @@ export function domTreeLabel(node) {
   }
 }
 
-// Same labels as the tree view, but none for elements in no namespace or
-// other namespaces.
-function prefix(namespaceURI) {
-  const label = SHORT_NS.get(namespaceURI);
-  return label ? `${label} ` : '';
+function prefix(label) {
+  return label ? `(${label}) ` : '';
 }
 
 // Character data on one line. Every ASCII whitespace character is shown with a
@@ -121,26 +118,14 @@ const SHORT_NS = new Map([
   [NS.xmlns, 'xmlns'],
 ]);
 
-// Short namespace label, or null for none: HTML elements and attributes in
-// no namespace get none; elements in no namespace get "null".
-export function shortNs(namespaceURI, isElement) {
+// Namespace label, shown in parentheses before the name, or null for none:
+// a short name for the common namespaces, `null` for elements in no
+// namespace, and the namespace itself for others. HTML elements and attributes
+// in no namespace have no label.
+export function nsLabel(namespaceURI, isElement) {
   if (namespaceURI == null || namespaceURI === '') return isElement ? 'null' : null;
   if (isElement && namespaceURI === NS.html) return null;
-  return SHORT_NS.get(namespaceURI) ?? `{${namespaceURI}}`;
-}
-
-const WS = new Map([
-  [' ', '␣'],
-  ['\n', '⏎'],
-  ['\t', '␉'],
-  ['\r', '␍'],
-  ['\f', '␌'],
-]);
-
-// Whitespace-only text gets visible symbols, as in the standard's examples.
-export function visibleText(data) {
-  if (!/^[\t\n\f\r ]+$/.test(data)) return data;
-  return [...data].map(ch => WS.get(ch)).join('');
+  return SHORT_NS.get(namespaceURI) ?? namespaceURI;
 }
 
 function shadowFlags(root) {
@@ -160,63 +145,45 @@ export function documentInfo(doc) {
   return '#document' + (notes.length ? ` (${notes.join(', ')})` : '');
 }
 
-// Builds the `ul.domTree` for `root`'s children in `doc`.
-//
-// By default this is what the book renders for the `dom-tree` serialization:
-// the same labels, whitespace symbols and cut text, so the view and a copied
-// fence look the same. What the format can't hold (DOCTYPE identifiers, shadow
-// root flags other than the mode, qualified names and namespaces that have no
-// label, the rest of cut text) goes in tooltips, with `titles`.
-//
-// With `spec`, it's the markup the HTML standard uses instead: `data-x=""`,
-// literal whitespace except in whitespace-only text, every namespace labeled,
-// DOCTYPE identifiers shown, and no tooltips.
-function builder(doc, closedRoots, { titles = true, recurse = true, spec = false } = {}) {
-  titles &&= !spec;
+// Builds the `ul.domTree` for `root`'s children in `doc`, as the book renders
+// the `dom-tree` serialization: the same labels, whitespace symbols and cut
+// text, so the view and a copied fence look the same. With `titles`, what the
+// format can't hold goes in tooltips: DOCTYPE identifiers, shadow root flags
+// other than the mode, prefixes, and the rest of cut text.
+function builder(doc, closedRoots, { titles = true, recurse = true } = {}) {
   const el = (name, attrs, ...kids) => {
     const e = doc.createElement(name);
     for (const [k, v] of Object.entries(attrs ?? {})) e.setAttribute(k, v);
     e.append(...kids);
     return e;
   };
-  const x = spec ? { 'data-x': '' } : {};
   const tip = title => (titles && title ? { title } : {});
   const code = (text, attrs) => el('code', attrs, text);
-  // Character data: as in the standard with `spec` (symbols only for
-  // whitespace-only text), otherwise as in the format, with the whole data in
-  // the tooltip when it's cut.
-  const data = (text, isText) => spec
-    ? el('span', x, isText ? visibleText(text) : text)
-    : el('span', tip(symbolize(text).length > 80 ? text : null), oneLine(text));
-  const nsLabelEl = label => el('span', { class: 'ns' }, label);
-  const elementNs = node => spec ? shortNs(node.namespaceURI, true) : SHORT_NS.get(node.namespaceURI);
-  const attrNs = attr => spec ? shortNs(attr.namespaceURI, false) : SHORT_NS.get(attr.namespaceURI);
+  // Character data, with the whole data in the tooltip when it's cut.
+  const data = text => el('span', tip(symbolize(text).length > 80 ? text : null), oneLine(text));
+  const nsLabelEl = label => el('span', { class: 'ns' }, `(${label})`);
+  // The qualified name as a tooltip, when there's a prefix the label doesn't show.
+  const qname = (n, label) => tip(n.prefix && n.prefix !== label ? `${n.prefix}:${n.localName}` : null);
 
   const item = node => {
     const li = el('li', { class: `t${node.nodeType}` });
     switch (node.nodeType) {
       case 1: {
-        const ns = elementNs(node);
+        const ns = nsLabel(node.namespaceURI, true);
         if (ns) li.append(nsLabelEl(ns), ' ');
-        // A tooltip only where the label doesn't already say it all.
-        const said = (n, label, isElement) => (!n.prefix || n.prefix === label) &&
-          (label ? label === SHORT_NS.get(n.namespaceURI) : isElement ? n.namespaceURI === NS.html : !n.namespaceURI);
-        const qname = (node.prefix ? `${node.prefix}:` : '') + node.localName;
-        li.append(code(node.localName, tip(said(node, ns, true) ? null
-          : qname + (node.namespaceURI ? ` (${node.namespaceURI})` : ' (no namespace)'))));
+        li.append(code(node.localName, qname(node, ns)));
         for (const attr of node.attributes) {
-          const label = attrNs(attr);
-          const t2 = el('span', { ...x, class: 't2', ...tip(said(attr, label, false) ? null
-            : `${attr.name} (${attr.namespaceURI})`) });
+          const label = nsLabel(attr.namespaceURI, false);
+          const t2 = el('span', { class: 't2', ...qname(attr, label) });
           if (label) t2.append(nsLabelEl(label), ' ');
-          t2.append(code(attr.localName, { class: 'attribute name', ...x }), '="',
-            code(attr.value, { class: 'attribute value', ...x }), '"');
+          t2.append(code(attr.localName, { class: 'attribute name' }), '="',
+            code(attr.value, { class: 'attribute value' }), '"');
           li.append(' ', t2);
         }
         break;
       }
       case 3:
-        li.append(code('#text'), ': ', data(node.data, true));
+        li.append(code('#text'), ': ', data(node.data));
         break;
       case 4:
         li.append(code('#cdata-section'), ': ', data(node.data));
@@ -231,18 +198,14 @@ function builder(doc, closedRoots, { titles = true, recurse = true, spec = false
       case 10: {
         const ids = (node.publicId ? ` PUBLIC "${node.publicId}"` : '') +
           (node.systemId ? `${node.publicId ? '' : ' SYSTEM'} "${node.systemId}"` : '');
-        li.append('DOCTYPE: ', code(node.name, { ...x, ...tip(ids ? `${node.name}${ids}` : null) }));
-        if (spec && node.publicId) li.append(' PUBLIC "', code(node.publicId, x), '"');
-        if (spec && node.systemId) {
-          li.append(node.publicId ? ' "' : ' SYSTEM "', code(node.systemId, x), '"');
-        }
+        li.append('DOCTYPE: ', code(node.name, tip(ids ? `${node.name}${ids}` : null)));
         break;
       }
       case 11:
         if (isShadowRoot(node)) {
           const flags = shadowFlags(node);
           li.append(code('#shadow-root', tip(flags === node.mode ? null : flags)),
-            ` (${spec ? flags : node.mode})`);
+            ` (${node.mode})`);
         } else {
           li.append(code('#document-fragment'), ' (template contents)');
         }
@@ -285,9 +248,9 @@ export function nodeLabel(node, doc = document) {
   return builder(doc, null, { titles: false, recurse: false }).item(node).textContent;
 }
 
-// The tree as HTML to paste into the standard.
+// The tree as HTML, as the book renders it.
 export function domTreeHTML(root, closedRoots, doc = document) {
-  return buildTree(root, doc, closedRoots, { spec: true }).outerHTML;
+  return buildView(root, doc, closedRoots, { titles: false }).outerHTML;
 }
 
 // Plain-text rendering of the tree view, for tests: the root line, then one
