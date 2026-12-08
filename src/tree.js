@@ -9,18 +9,6 @@ export const NS = {
   xml: 'http://www.w3.org/XML/1998/namespace',
 };
 
-const NS_LABELS = new Map([
-  [NS.svg, 'SVG'],
-  [NS.mathml, 'MathML'],
-  [NS.xlink, 'XLink'],
-  [NS.xmlns, 'XMLNS'],
-  [NS.xml, 'XML'],
-]);
-
-export function nsLabel(namespaceURI) {
-  return NS_LABELS.get(namespaceURI) ?? null;
-}
-
 function isTemplate(node) {
   return node.nodeType === 1 && node.localName === 'template' &&
     node.namespaceURI === NS.html && node.content != null &&
@@ -75,9 +63,11 @@ export function domTreeLabel(node) {
   }
 }
 
+// Same labels as the tree view, but none for elements in no namespace or
+// other namespaces.
 function prefix(namespaceURI) {
-  const label = nsLabel(namespaceURI);
-  return label ? `(${label}) ` : '';
+  const label = SHORT_NS.get(namespaceURI);
+  return label ? `${label} ` : '';
 }
 
 function collapse(data) {
