@@ -55,6 +55,29 @@ Plain text, one node per line, with the tree drawn with `├── `, `│   ` a
 - **Template contents:** `#document-fragment (template contents)`, as the first child of the `template` element (after a shadow root, if any).
 - **Shadow root:** `#shadow-root (open)` or `#shadow-root (closed)`, as the first child of its host.
 
+### What the format leaves out
+
+The format shows any node tree, whether it comes from the HTML parser, the XML parser or DOM APIs, but not everything about it:
+
+- **Document:** only quirks mode and the content type. Limited-quirks mode looks like no-quirks mode, and the URL, encoding and so on aren't shown.
+- **Doctype:** only the name, not the public and system identifiers.
+- **Elements and attributes:** prefixes, and any state that isn't in the node tree, such as custom element state or a form control's value.
+- **Character data:** anything after the first 77 characters of data that is cut.
+- **Shadow roots:** only the mode, not `delegatesFocus`, `serializable`, `clonable` or `slotAssignment`. Closed declarative shadow roots can't be reached from script, so they're not in the tree at all.
+- **Document fragments:** the DOM viewer only shows template contents and shadow roots, so another `DocumentFragment` as the root, e.g., from `createDocumentFragment()`, is labeled `(template contents)` too.
+
+### Is it unambiguous?
+
+As far as I can tell, a tree line can only be read one way, except for these:
+
+- **Symbols in the data:** text that already contains `␣`, `⏎`, a Control Picture, or ends in `...` looks the same as the whitespace, control or cut data they stand for.
+- **Attribute values:** they're not escaped, so a value with a `"` followed by a space and `name="` reads as two attributes, and a value with a newline breaks the line.
+- **Namespace labels:** a namespace with a space or parenthesis in it can't be told apart from what follows it.
+
+### Does it round-trip?
+
+There's no parser from the format back to a DOM yet. With one that turns the symbols back into the characters they stand for, a tree that the DOM viewer serialized should round-trip from the format to a DOM and back to the same text, apart from the ambiguous cases above, since the first serialization already dropped what the format can't hold. (A hand-written tree may not: `#text: a␣b` comes back as `#text: a b`.) Going the other way, from a DOM to the format and back, loses what's listed above.
+
 ## Test files
 
 These resolve next to the viewer, e.g. `<img src=image.png srcset="image@2x.png 2x, image@3x.png 3x">`:
