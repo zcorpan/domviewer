@@ -51,11 +51,16 @@ export async function encodeState({ mode, type, mobile = false, width = null, he
   return '#' + hash;
 }
 
-// Returns null if the fragment has no markup.
+// Returns null if the fragment has no markup. Throws an error with the
+// parameter that can't be read as `param`.
 export async function decodeState(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   let src = params.get('src');
-  if (src === null && params.has('z')) src = await decompress(params.get('z'));
+  if (src === null && params.has('z')) {
+    try { src = await decompress(params.get('z')); } catch (cause) {
+      throw Object.assign(new Error(cause.message.trim(), { cause }), { param: 'z' });
+    }
+  }
   if (src === null) return null;
   const mode = MODES.includes(params.get('mode')) ? params.get('mode') : DEFAULTS.mode;
   const type = XML_TYPES.includes(params.get('type')) ? params.get('type') : DEFAULTS.type;

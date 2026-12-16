@@ -245,6 +245,7 @@ function update() {
 // The permalink link's href follows the state; the URL bar doesn't.
 let linkSeq = 0;
 async function updatePermalink() {
+  clearPermalinkError();
   const seq = ++linkSeq;
   const hash = await encodeState(state());
   if (seq === linkSeq) $('permalink').href = hash;
@@ -276,6 +277,20 @@ function syncModeControls() {
   renderPane.open = live && renderWanted;
 }
 
+// The status shows what a copy did for a few seconds, or a permalink error
+// until the state or the URL changes.
+let statusTimer = 0;
+let permalinkError = false;
+function setStatus(text, ms) {
+  clearTimeout(statusTimer);
+  statusEl.textContent = text;
+  permalinkError = false;
+  if (ms) statusTimer = setTimeout(() => { statusEl.textContent = ''; }, ms);
+}
+function clearPermalinkError() {
+  if (permalinkError) setStatus('');
+}
+
 // Problems are shown as validation bubbles. The copy buttons are submit
 // buttons, without a form, only so that they can have one.
 function report(el, message) {
@@ -289,8 +304,7 @@ async function copy(text, what, button) {
   button.setCustomValidity('');
   try {
     await navigator.clipboard.writeText(text);
-    statusEl.textContent = `Copied ${what}.`;
-    setTimeout(() => { statusEl.textContent = ''; }, 3000);
+    setStatus(`Copied ${what}.`, 3000);
   } catch (e) {
     report(button, `Couldn\u2019t copy: ${e.message}`);
   }
@@ -361,23 +375,30 @@ function looksMobile() {
 // blank session, which picks mobile mode from the environment.
 async function loadFromURL({ blank = false } = {}) {
   let s = null;
+  let error = null;
   try { s = await decodeState(location.hash); } catch (e) {
-    statusEl.textContent = `Couldn’t read the permalink: ${e.message}`;
+    error = `Couldn\u2019t read the permalink\u2019s ${e.param} parameter: ${e.message}`;
   }
-  if (!s && !blank) return;
-  if (!s) {
+  if (!s && blank) {
     const mobile = looksMobile();
     s = { ...DEFAULTS, src: mobile ? MOBILE_SRC : DEFAULT_SRC, mobile };
   }
-  modeSelect.value = s.mode;
-  typeSelect.value = s.type;
-  input.value = s.src;
-  syncModeControls();
-  setFrame(s.mobile
-    ? { mobile: true, width: s.width ?? MOBILE_SIZE[0], height: s.height ?? MOBILE_SIZE[1] }
-    : { mobile: false, width: s.width, height: s.height });
-  clearTimeout(timer);
-  update();
+  if (s) {
+    modeSelect.value = s.mode;
+    typeSelect.value = s.type;
+    input.value = s.src;
+    syncModeControls();
+    setFrame(s.mobile
+      ? { mobile: true, width: s.width ?? MOBILE_SIZE[0], height: s.height ?? MOBILE_SIZE[1] }
+      : { mobile: false, width: s.width, height: s.height });
+    clearTimeout(timer);
+    update();
+  }
+  clearPermalinkError();
+  if (error) {
+    setStatus(error);
+    permalinkError = true;
+  }
 }
 
 $('reset').addEventListener('click', () => loadFromURL({ blank: true }));
@@ -435,6 +456,7 @@ $('copy-data-url').addEventListener('click', e => {
 // Following our own permalink changes nothing, so it keeps a dragged size.
 window.addEventListener('hashchange', () => {
   if (location.hash !== $('permalink').hash) loadFromURL();
+  else clearPermalinkError();
 });
 
 loadFromURL({ blank: true });
