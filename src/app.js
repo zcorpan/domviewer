@@ -276,14 +276,24 @@ function syncModeControls() {
   renderPane.open = live && renderWanted;
 }
 
-async function copy(text, what) {
+// Problems are shown as validation bubbles. The copy buttons are submit
+// buttons, without a form, only so that they can have one.
+function report(el, message) {
+  el.setCustomValidity(message);
+  el.reportValidity();
+}
+// An element is invalid only while its problem is being reported.
+document.addEventListener('focusout', e => e.target.setCustomValidity?.(''));
+
+async function copy(text, what, button) {
+  button.setCustomValidity('');
   try {
     await navigator.clipboard.writeText(text);
     statusEl.textContent = `Copied ${what}.`;
+    setTimeout(() => { statusEl.textContent = ''; }, 3000);
   } catch (e) {
-    statusEl.textContent = `Couldn’t copy: ${e.message}`;
+    report(button, `Couldn\u2019t copy: ${e.message}`);
   }
-  setTimeout(() => { statusEl.textContent = ''; }, 3000);
 }
 
 // Rendered view size. In mobile mode the frame has a fixed size, resizable in
@@ -373,6 +383,7 @@ async function loadFromURL({ blank = false } = {}) {
 $('reset').addEventListener('click', () => loadFromURL({ blank: true }));
 
 input.addEventListener('input', scheduleUpdate);
+input.addEventListener('input', () => input.setCustomValidity(''));
 for (const select of [modeSelect, typeSelect]) {
   select.addEventListener('change', () => {
     syncModeControls();
@@ -385,35 +396,41 @@ for (const select of [modeSelect, typeSelect]) {
 function currentDoc() {
   return session?.doc();
 }
-$('copy-dom-tree').addEventListener('click', () => {
+$('copy-dom-tree').addEventListener('click', e => {
   const doc = currentDoc();
-  if (doc) copy(domTreeFence(doc, session.closedRoots), 'the tree as dom-tree');
+  if (doc) copy(domTreeFence(doc, session.closedRoots), 'the tree as dom-tree', e.target);
 });
-$('copy-dom-tree-ascii').addEventListener('click', () => {
+$('copy-dom-tree-ascii').addEventListener('click', e => {
   const doc = currentDoc();
-  if (doc) copy(domTreeFence(doc, session.closedRoots, { ascii: true }), 'the tree as ASCII dom-tree');
+  if (doc) copy(domTreeFence(doc, session.closedRoots, { ascii: true }), 'the tree as ASCII dom-tree', e.target);
 });
-$('copy-html5lib').addEventListener('click', () => {
+$('copy-html5lib').addEventListener('click', e => {
   const doc = currentDoc();
   if (!doc) return;
   const { mode, src } = session.state;
   const problem = html5libProblem(src, doc, session.closedRoots);
   if (problem) {
-    statusEl.textContent = `Can\u2019t copy as html5lib-tests: ${problem}.`;
-    setTimeout(() => { statusEl.textContent = ''; }, 8000);
+    // Reported on the markup, with the line selected.
+    $('markup-pane').open = true;
+    if (problem.line !== null) {
+      const lines = src.split('\n');
+      const start = lines.slice(0, problem.line).join('\n').length + (problem.line && 1);
+      input.setSelectionRange(start, start + lines[problem.line].length);
+    }
+    report(input, `Can\u2019t copy as html5lib-tests: ${problem.message}.`);
     return;
   }
   copy(html5libTest(src, doc, { scripting: mode === 'html', closedRoots: session.closedRoots }),
-    'the tree as an html5lib-tests test');
+    'the tree as an html5lib-tests test', e.target);
 });
-$('copy-html').addEventListener('click', () => {
+$('copy-html').addEventListener('click', e => {
   const doc = currentDoc();
-  if (doc) copy(domTreeHTML(doc, session.closedRoots), 'the tree as HTML');
+  if (doc) copy(domTreeHTML(doc, session.closedRoots), 'the tree as HTML', e.target);
 });
-$('copy-data-url').addEventListener('click', () => {
+$('copy-data-url').addEventListener('click', e => {
   const { mode, type, src } = state();
   const mime = mode.startsWith('xml') ? type : 'text/html';
-  copy(`data:${mime};charset=utf-8,${encodeURIComponent(src)}`, 'the data: URL');
+  copy(`data:${mime};charset=utf-8,${encodeURIComponent(src)}`, 'the data: URL', e.target);
 });
 // Following our own permalink changes nothing, so it keeps a dragged size.
 window.addEventListener('hashchange', () => {

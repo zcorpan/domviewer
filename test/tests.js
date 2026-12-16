@@ -106,7 +106,7 @@ for (const [markup, expectProblem] of [
   const doc = Document.parseHTMLUnsafe(markup);
   const problem = html5libProblem(markup, doc);
   record(`html5lib-tests: ${JSON.stringify(markup)} ${expectProblem ? 'can\u2019t' : 'can'} be represented`,
-    Boolean(problem) === expectProblem, String(problem));
+    Boolean(problem) === expectProblem, String(problem?.message));
 }
 {
   const doc = Document.parseHTMLUnsafe('<pre>a</pre>');
