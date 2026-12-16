@@ -2,7 +2,7 @@ import { domTree, richTree, buildTree, buildView } from '../src/tree.js';
 import { renderDomTree } from './book-dom-tree.js';
 import { html5libTest, html5libProblem } from '../src/html5lib.js';
 import { encodeState, decodeState } from '../src/permalink.js';
-import { domTreeFixtures, richTreeFixtures, html5libFixtures } from './fixtures.js';
+import { domTreeFixtures, asciiDomTreeFixtures, richTreeFixtures, html5libFixtures } from './fixtures.js';
 
 const results = [];
 
@@ -59,6 +59,38 @@ async function checkPermalinks() {
 }
 
 check('dom-tree', domTreeFixtures, domTree);
+check('ASCII dom-tree', asciiDomTreeFixtures, (root, closedRoots) => domTree(root, closedRoots, { ascii: true }));
+
+// Bikeshed's normalization of the ASCII form to the Unicode one
+// (bikeshed/datablocks/domtree.py), for lines as the serializer writes them.
+function bikeshedNormalize(text) {
+  const escapes = { s: '␣', n: '⏎', t: '␉', f: '␌', r: '␍', 0: '␀' };
+  const unescape = (str, ellipsis) => {
+    let out = '';
+    for (let i = 0; i < str.length;) {
+      if (str[i] === '\\' && i + 1 < str.length) { out += escapes[str[i + 1]] ?? str.slice(i, i + 2); i += 2; }
+      else if (ellipsis && str.startsWith('[...]', i)) { out += '[…]'; i += 5; }
+      else out += str[i++];
+    }
+    return out;
+  };
+  return text.replace(/^((?:\|   |    )*)(\|-- |'-- )?(.*)$/gm, (_, indent, branch, label) => {
+    const data = /^(#text: |#comment: |#cdata-section: |#processing-instruction \S+: )(.*)$/.exec(label);
+    return indent.replaceAll('|', '│') + ({ '|-- ': '├── ', "'-- ": '└── ' }[branch] ?? '') +
+      (data ? data[1] + unescape(data[2], true) : unescape(label, false));
+  });
+}
+for (const fixture of [...domTreeFixtures, ...asciiDomTreeFixtures, ...richTreeFixtures]) {
+  const name = `ASCII dom-tree: Bikeshed normalizes it to the Unicode form: ${fixture.name}`;
+  try {
+    const [root, closedRoots] = parse(fixture);
+    const unicode = domTree(root, closedRoots);
+    const ascii = bikeshedNormalize(domTree(root, closedRoots, { ascii: true }));
+    record(name, ascii === unicode, `expected:\n${unicode}\nactual:\n${ascii}`);
+  } catch (e) {
+    record(name, false, String(e));
+  }
+}
 check('tree view', richTreeFixtures, richTree);
 for (const fixture of html5libFixtures) {
   check('html5lib-tests', [fixture], (doc, closedRoots) =>

@@ -18,6 +18,7 @@ The DOM tree is shown as [*Idiosyncrasies of the HTML parser*](https://htmlparse
 The tree can be copied as:
 
 - **dom-tree**: the fence format used by [*Idiosyncrasies of the HTML parser*](https://htmlparser.info/), see [The `dom-tree` format](#the-dom-tree-format).
+- **ASCII dom-tree**: the same, in the [ASCII form](#the-ascii-form) that Bikeshed accepts.
 - **html5lib-tests**: a [tree construction test](https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md) with the markup, an empty `#errors`, and `#script-on` (live) or `#script-off` (`parseHTMLUnsafe()`). Shadow roots, which the format doesn't cover, come out as `shadowroot`, like `content` for template contents. Not available for XML.
 - **HTML**: the markup of the tree view, without the tooltips, as the book renders a `dom-tree` fence: a `div.dom-tree` with the root line in a `p.domTreeRoot`, then the `ul.domTree`.
 
@@ -48,12 +49,34 @@ Plain text, one node per line, with the tree drawn with `├── `, `│   ` a
 - **Document:** `#document`, with `(quirks mode)` when the document is in quirks mode, and the content type when it isn't `text/html`, e.g., `#document (application/xml)`.
 - **Doctype:** `DOCTYPE: html`, the name only.
 - **Element:** the local name, then each attribute as `name="value"`. A namespace label in parentheses goes before the name: `(svg)`, `(math)`, `(xlink)`, `(xml)` or `(xmlns)` for those namespaces, `(null)` for an element in no namespace, and the namespace itself for others, e.g., `(urn:x) c`. HTML elements and attributes in no namespace have none. Prefixes are dropped. Names, labels and values are written like text (below), with whitespace and control symbols, and a backslash before what would otherwise end them: `\"`, `\=`, `\(` or `\)` in a name (the HTML parser allows all of those, e.g., `<p a"b=c>`), `\)` in a label, and `\"` in a value.
-- **Text:** `#text: ` and the data on one line. Every [ASCII whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) character is shown with a symbol (`␣` space, `⏎` newline, `␉` tab, `␌` form feed, `␍` carriage return), except a single space between two other characters, so `<p> Hello  world </p>` gives `#text: ␣Hello␣␣world␣` and text that is only whitespace is all symbols (`#text: ⏎␣␣`). Other C0 controls and DEL are shown as their [Control Pictures](https://www.unicode.org/charts/PDF/U2400.pdf) (`␀`, `␁`, …, `␟`, `␡`). This keeps whitespace and controls visible, and safe from editors that strip trailing spaces. A backslash escapes a literal symbol or backslash (`\␣`, `\\`), so a bare symbol always stands for whitespace or a control. Data longer than 80 characters is cut to 77 and `[…]`; a literal `[…]` in the data is escaped as `\[…]`, so a bare `[…]` always means the data was cut.
+- **Text:** `#text: ` and the data on one line. Every [ASCII whitespace](https://infra.spec.whatwg.org/#ascii-whitespace) character is shown with a symbol (`␣` space, `⏎` newline, `␉` tab, `␌` form feed, `␍` carriage return), except a single space between two other characters, so `<p> Hello  world </p>` gives `#text: ␣Hello␣␣world␣` and text that is only whitespace is all symbols (`#text: ⏎␣␣`). Other C0 controls and DEL are shown as their [Control Pictures](https://www.unicode.org/charts/PDF/U2400.pdf) (`␀`, `␁`, …, `␟`, `␡`). This keeps whitespace and controls visible, and safe from editors that strip trailing spaces. A backslash escapes a literal symbol or backslash (`\␣`, `\\`), so a bare symbol always stands for whitespace or a control. Data longer than 80 characters is cut to 77 and `[…]`; a literal `[…]` or `[...]` in the data is escaped as `\[…]` or `\[...]`, so a bare one always means the data was cut.
 - **Comment:** `#comment: data`, on one line like text.
 - **Processing instruction:** `#processing-instruction target: data`, the data on one line like text.
 - **CDATA section:** `#cdata-section: data`, on one line like text. The book doesn't use this one.
 - **Template contents:** `#document-fragment (template contents)`, as the first child of the `template` element (after a shadow root, if any). Another document fragment, e.g., the root when it's from `createDocumentFragment()`, is plain `#document-fragment`.
 - **Shadow root:** `#shadow-root (open)` or `#shadow-root (closed)`, as the first child of its host.
+
+### The ASCII form
+
+[Bikeshed](https://speced.github.io/bikeshed/) also accepts the format with ASCII in place of the box-drawing characters and some of the symbols, and `bikeshed source --dom-tree` turns it into the form above:
+
+```dom-tree
+#document (quirks mode)
+'-- html
+    |-- head
+    '-- body
+        |-- p class="note"
+        |   |-- #text: Hello world
+        |   '-- #comment: x
+        |-- #text: \n\s\s
+        |-- template
+        |   '-- #document-fragment (template contents)
+        |       '-- b
+        '-- (svg) svg viewBox="0 0 1 1"
+            '-- (svg) a (xlink) href="#"
+```
+
+The tree is drawn with `|-- `, `'-- ` and `|   `; `\s`, `\n`, `\t`, `\f`, `\r` and `\0` stand for `␣`, `⏎`, `␉`, `␌`, `␍` and `␀` (other controls keep their symbols); and data that is cut ends in `[...]`. Data is cut at the same place as in the other form, so the two say the same thing.
 
 ### What the format leaves out
 

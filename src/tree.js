@@ -34,24 +34,25 @@ export function childrenOf(node, closedRoots) {
 }
 
 // Label for the book's `dom-tree` format. `parent` tells template contents
-// apart from other document fragments.
-export function domTreeLabel(node, parent) {
+// apart from other document fragments. With `ascii`, whitespace and the cut
+// marker use Bikeshed's ASCII forms (see `encode()`).
+export function domTreeLabel(node, parent, ascii = false) {
   switch (node.nodeType) {
     case 1: {
-      let s = prefix(nsLabel(node.namespaceURI, true)) + encodeName(node.localName);
+      let s = prefix(nsLabel(node.namespaceURI, true), ascii) + encodeName(node.localName, ascii);
       for (const attr of node.attributes) {
-        s += ` ${prefix(nsLabel(attr.namespaceURI, false))}${encodeName(attr.localName)}="${encodeValue(attr.value)}"`;
+        s += ` ${prefix(nsLabel(attr.namespaceURI, false), ascii)}${encodeName(attr.localName, ascii)}="${encodeValue(attr.value, ascii)}"`;
       }
       return s;
     }
     case 3:
-      return `#text: ${encodeData(node.data)}`;
+      return `#text: ${encodeData(node.data, ascii)}`;
     case 4:
-      return `#cdata-section: ${encodeData(node.data)}`;
+      return `#cdata-section: ${encodeData(node.data, ascii)}`;
     case 7:
-      return `#processing-instruction ${node.target}: ${encodeData(node.data)}`;
+      return `#processing-instruction ${node.target}: ${encodeData(node.data, ascii)}`;
     case 8:
-      return `#comment: ${encodeData(node.data)}`;
+      return `#comment: ${encodeData(node.data, ascii)}`;
     case 9:
       return '#document';
     case 10:
@@ -68,8 +69,8 @@ function isTemplateContents(node, parent) {
   return parent != null && isTemplate(parent) && parent.content === node;
 }
 
-function prefix(label) {
-  return label ? `(${encode(label, ')')}) ` : '';
+function prefix(label, ascii = false) {
+  return label ? `(${join(encode(label, ')'), ascii)}) ` : '';
 }
 
 // Strings in the format are written on one line, and so that a line can only
@@ -84,60 +85,76 @@ function prefix(label) {
 //   between two other characters, and so is every other C0 control and DEL, as
 //   its Control Picture (␀, ␁, ..., ␡). That keeps them visible and safe from
 //   editors that strip trailing spaces.
+//
+// Returns one [unicode, ascii] token per character of `str`. The ASCII form
+// is what Bikeshed accepts in place of the symbols for whitespace and NULL:
+// `\s`, `\n`, `\t`, `\f`, `\r` and `\0`.
+const ASCII = { ' ': '\\s', '\n': '\\n', '\t': '\\t', '\f': '\\f', '\r': '\\r', '\0': '\\0' };
+
 function encode(str, specials = '') {
   const ws = /[\t\n\f\r ]/;
-  let out = '';
+  const tokens = [];
   for (let i = 0; i < str.length; i++) {
     const ch = str[i];
-    if (ch === '\\' || specials.includes(ch) || /[\u2400-\u2421\u2423\u23CE]/.test(ch)) out += `\\${ch}`;
-    else if (ch === ' ') out += i > 0 && !ws.test(str[i - 1]) && i + 1 < str.length && !ws.test(str[i + 1]) ? ' ' : '␣';
-    else if (ch === '\n') out += '⏎';
-    else if (ch === '\x7F') out += '␡';
-    else if (ch < ' ') out += String.fromCharCode(0x2400 + ch.charCodeAt(0));
-    else out += ch;
+    let u;
+    if (ch === '\\' || specials.includes(ch) || /[␀-␡␣⏎]/.test(ch)) u = `\\${ch}`;
+    else if (ch === ' ') u = i > 0 && !ws.test(str[i - 1]) && i + 1 < str.length && !ws.test(str[i + 1]) ? ' ' : '␣';
+    else if (ch === '\n') u = '⏎';
+    else if (ch === '\x7F') u = '␡';
+    else if (ch < ' ') u = String.fromCharCode(0x2400 + ch.charCodeAt(0));
+    else u = ch;
+    tokens.push([u, u !== ch && u.length === 1 ? ASCII[ch] ?? u : u]);
   }
-  return out;
+  return tokens;
 }
 
-const encodeName = name => encode(name, '"=()');
-const encodeValue = value => encode(value, '"');
+const join = (tokens, ascii) => tokens.map(t => t[ascii ? 1 : 0]).join('');
+const encodeName = (name, ascii) => join(encode(name, '"=()'), ascii);
+const encodeValue = (value, ascii) => join(encode(value, '"'), ascii);
 
-// Character data is also cut to 80 characters, ending in `[…]`. A literal `[…]`
-// in the data is escaped as `\[…]`, so a bare `[…]` always means the data was
-// cut.
-function encodeData(data) {
-  return dataLine(data).line;
+// Character data is also cut to 80 characters, ending in `[…]` (`[...]` in
+// ASCII). A literal `[…]` or `[...]` in the data is escaped as `\[…]` or
+// `\[...]`, in both forms, so a bare one always means the data was cut. Data
+// is cut where the Unicode form is, so that Bikeshed turns the ASCII form into
+// the Unicode one.
+function encodeData(data, ascii = false) {
+  return dataLine(data, ascii).line;
 }
 
-function dataLine(data) {
-  const line = encode(data).replaceAll('[…]', '\\[…]');
-  return line.length > 80 ? { line: cut(line), cut: true } : { line, cut: false };
+function dataLine(data, ascii = false) {
+  const tokens = encode(data);
+  for (let i = data.indexOf('['); i !== -1; i = data.indexOf('[', i + 1)) {
+    if (data.startsWith('[…]', i) || data.startsWith('[...]', i)) tokens[i] = ['\\[', '\\['];
+  }
+  if (join(tokens, false).length <= 80) return { line: join(tokens, ascii), cut: false };
+  // Cut to 77 characters and the marker, without leaving half an escape.
+  let length = 0;
+  let n = 0;
+  while (length + tokens[n][0].length <= 77) length += tokens[n++][0].length;
+  return { line: join(tokens.slice(0, n), ascii) + (ascii ? '[...]' : '[…]'), cut: true };
 }
 
-// Cuts `line` to 77 characters and `[…]`, without leaving half an escape.
-function cut(line) {
-  let kept = line.substring(0, 77);
-  if (/(?:^|[^\\])(?:\\\\)*\\$/.test(kept)) kept = kept.slice(0, -1);
-  return kept + '[…]';
-}
-
-// Serializes `root` in the book's `dom-tree` format (without the fence).
-export function domTree(root, closedRoots) {
+// Serializes `root` in the book's `dom-tree` format (without the fence). With
+// `ascii`, in the ASCII form Bikeshed accepts: the tree is drawn with `|-- `,
+// `'-- ` and `|   `, and whitespace and the cut marker are written as in
+// `encode()` and `dataLine()`.
+export function domTree(root, closedRoots, { ascii = false } = {}) {
+  const [mid, last, bar] = ascii ? ['|-- ', "'-- ", '|   '] : ['├── ', '└── ', '│   '];
   const lines = [];
   const walk = (node, parent, indent, branch) => {
-    lines.push(indent + branch + (node.nodeType === 9 ? documentInfo(node) : domTreeLabel(node, parent)));
+    lines.push(indent + branch + (node.nodeType === 9 ? documentInfo(node) : domTreeLabel(node, parent, ascii)));
     const kids = childrenOf(node, closedRoots);
-    const childIndent = indent + (branch === '' ? '' : branch === '└── ' ? '    ' : '│   ');
+    const childIndent = indent + (branch === '' ? '' : branch === last ? '    ' : bar);
     kids.forEach((kid, i) => {
-      walk(kid, node, childIndent, i === kids.length - 1 ? '└── ' : '├── ');
+      walk(kid, node, childIndent, i === kids.length - 1 ? last : mid);
     });
   };
   walk(root, null, '', '');
   return lines.join('\n') + '\n';
 }
 
-export function domTreeFence(root, closedRoots) {
-  return '```dom-tree\n' + domTree(root, closedRoots) + '```';
+export function domTreeFence(root, closedRoots, opts) {
+  return '```dom-tree\n' + domTree(root, closedRoots, opts) + '```';
 }
 
 // Tree view, in the structure of the HTML standard's `<ul class="domTree">`:

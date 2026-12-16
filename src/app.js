@@ -389,6 +389,10 @@ $('copy-dom-tree').addEventListener('click', () => {
   const doc = currentDoc();
   if (doc) copy(domTreeFence(doc, session.closedRoots), 'the tree as dom-tree');
 });
+$('copy-dom-tree-ascii').addEventListener('click', () => {
+  const doc = currentDoc();
+  if (doc) copy(domTreeFence(doc, session.closedRoots, { ascii: true }), 'the tree as ASCII dom-tree');
+});
 $('copy-html5lib').addEventListener('click', () => {
   const doc = currentDoc();
   if (!doc) return;

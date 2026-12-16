@@ -159,10 +159,10 @@ export const domTreeFixtures = [
 `),
   },
   {
-    name: 'escapes: names, values, literal symbols and backslashes, and a literal cut marker',
-    markup: `<p a"b=c (d)=1 =e title='x" y="z' data-x="\\ ␣">Wait […] and ...</p><a(b)>x␣\\y</a(b)><p>${'y'.repeat(90)}</p>`,
+    name: 'escapes: names, values, literal symbols and backslashes, and literal cut markers',
+    markup: `<p a"b=c (d)=1 =e title='x" y="z' data-x="\\ ␣">Wait […] [...] and ...</p><a(b)>x␣\\y</a(b)><p>${'y'.repeat(90)}</p>`,
     expected: html(`        ├── p a\\"b="c" \\(d\\)="1" \\=e="" title="x\\" y=\\"z" data-x="\\\\ \\␣"
-        │   └── #text: Wait \\[…] and ...
+        │   └── #text: Wait \\[…] \\[...] and ...
         ├── a\\(b\\)
         │   └── #text: x\\␣\\\\y
         └── p
@@ -213,6 +213,51 @@ export const domTreeFixtures = [
             └── #shadow-root (closed)
                 └── #text: x
 `),
+  },
+];
+
+// Fixtures for the ASCII form of the `dom-tree` serializer.
+export const asciiDomTreeFixtures = [
+  {
+    name: 'the README example',
+    build() {
+      const doc = Document.parseHTMLUnsafe('<p class=note>Hello world<!--x--></p>\n  <template><b></b></template><svg viewBox="0 0 1 1"><a xlink:href=#></a></svg>');
+      return [doc];
+    },
+    expected: `#document (quirks mode)
+'-- html
+    |-- head
+    '-- body
+        |-- p class="note"
+        |   |-- #text: Hello world
+        |   '-- #comment: x
+        |-- #text: \\n\\s\\s
+        |-- template
+        |   '-- #document-fragment (template contents)
+        |       '-- b
+        '-- (svg) svg viewBox="0 0 1 1"
+            '-- (svg) a (xlink) href="#"
+`,
+  },
+  {
+    name: 'whitespace, NULL, other controls, literal cut markers, and cutting where the Unicode form is cut; attribute values have no cut marker',
+    build() {
+      const doc = Document.parseHTMLUnsafe('<!DOCTYPE html>');
+      const p = doc.createElement('p');
+      p.setAttribute('title', ' a\tb [...] ');
+      p.append(' a b\n\t\f\r\0\x01\x7F [...] […] \\s ␣', doc.createComment(' '.repeat(90)));
+      doc.body.append(p);
+      return [doc];
+    },
+    expected: `#document
+|-- DOCTYPE: html
+'-- html
+    |-- head
+    '-- body
+        '-- p title="\\sa\\tb [...]\\s"
+            |-- #text: \\sa b\\n\\t\\f\\r\\0␁␡ \\[...] \\[…] \\\\s \\␣
+            '-- #comment: ${'\\s'.repeat(77)}[...]
+`,
   },
 ];
 
